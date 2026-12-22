@@ -170,8 +170,10 @@ inst.on('results',res=>{lastResults=res;shown=10;renderTags();
   res.results.slice(0,shown).forEach(r=>r.data().then(d=>{if(!box.isConnected)return;
     const sec=document.createElement('section');sec.className='record';
     const kicker=`${e(d.meta.date||'')} · ${e(d.meta.genre||'')}`;
+    const rid=d.meta.record_id||'';
+    const url=rid?('doc/'+rid+'.html'):d.url;
     sec.innerHTML=`<span class="kicker muted">${kicker}</span>
-      <a class="entry-title" href="${e(d.url)}">${d.meta.title||''}</a>
+      <a class="entry-title" href="${e(url)}">${d.meta.title||''}</a>
       <div class="meta muted">${e(d.meta.unit_label||'')}${d.meta.catalog_title?' · 目录题：'+e(d.meta.catalog_title):''}</div>
       <p class="snippet">${d.excerpt||''}</p>`;
     box.appendChild(sec);}));
