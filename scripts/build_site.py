@@ -18,10 +18,22 @@ from pathlib import Path
 
 from hanziconv import HanziConv
 
-ROOT = Path('/Users/yangyongye/Documents/Learning_python/ocr')
+ROOT = Path(__file__).resolve().parents[1]
 REC = ROOT / 'data' / 'records'
-TAXO = json.loads((ROOT / 'data/site_audit/theme_taxonomy_draft.json').read_text(encoding='utf-8'))
-THEME_NAME = {t['id']: t['name'] for t in TAXO['themes']}
+_fallback_names = {
+    'higher': '高等教育', 'primary': '初等教育', 'secondary': '中等教育', 'preschool': '幼儿教育',
+    'teacher_edu': '师范教育', 'vocational': '职业教育与技术学校', 'adult': '工农业余教育与扫盲',
+    'compulsory': '义务教育与普及', 'minority': '民族教育', 'abroad': '留学与对外交流',
+    'ideology': '思想政治教育', 'youth': '团队组织与校外教育', 'admission': '招生与毕业分配',
+    'teachers': '教师队伍', 'funding': '教育经费与条件', 'curriculum': '课程教材与教学',
+    'sports_health': '体育卫生与军训', 'language': '语言文字', 'research': '科学研究',
+    'admin': '教育行政与督导', 'special': '特殊教育', 'private': '民办与社会力量办学',
+    'distance': '电化教育与远程教育', 'safety': '安全与综合治理', 'policy': '方针政策与综合工作',
+    'system': '学制与教育体系',
+}
+_taxo_file = ROOT / 'data' / 'site_audit' / 'theme_taxonomy_draft.json'
+THEME_NAME = ({t['id']: t['name'] for t in json.loads(_taxo_file.read_text(encoding='utf-8'))['themes']}
+              if _taxo_file.exists() else _fallback_names)
 UNIT_LABEL = {
     'vol1_1949-1975': '《重要教育文献》第一卷 1949–1975',
     'vol2_1976-1997': '《重要教育文献》第二卷 1976–1997',
