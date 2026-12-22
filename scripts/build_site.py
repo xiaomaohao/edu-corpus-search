@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Phase 5: production static-site builder.
+"""Phase 5: production static-site builder (mockup v2 design).
 
-Reads data/records/*.jsonl and emits a deployable site:
-  index.html   — search landing (official PagefindUI + filter facets)
-  doc/<id>.html — one reader page per record (filters: theme/decade/source/genre/has_wenhao)
-  about.html   — corpus & method notes
-  assets/style.css
-
-Text is normalized to simplified at build time (search + display); original
-glyphs live in the source scans. Stdlib + hanziconv only (CI-friendly).
+Layout/tokens follow the user-approved docs/site_mockup_v2.html: faceted
+search page (custom facet sidebar + record cards on the official Pagefind
+Composable engine), reader pages with 字号/行距/夜间 controls and citation.
+Text normalized to simplified at build (search + display); scans hold originals.
+Stdlib + hanziconv only.
 """
 import argparse
 import json
@@ -20,7 +17,8 @@ from hanziconv import HanziConv
 
 ROOT = Path(__file__).resolve().parents[1]
 REC = ROOT / 'data' / 'records'
-_fallback_names = {
+
+THEME_NAME = {
     'higher': '高等教育', 'primary': '初等教育', 'secondary': '中等教育', 'preschool': '幼儿教育',
     'teacher_edu': '师范教育', 'vocational': '职业教育与技术学校', 'adult': '工农业余教育与扫盲',
     'compulsory': '义务教育与普及', 'minority': '民族教育', 'abroad': '留学与对外交流',
@@ -31,32 +29,70 @@ _fallback_names = {
     'distance': '电化教育与远程教育', 'safety': '安全与综合治理', 'policy': '方针政策与综合工作',
     'system': '学制与教育体系',
 }
-_taxo_file = ROOT / 'data' / 'site_audit' / 'theme_taxonomy_draft.json'
-THEME_NAME = ({t['id']: t['name'] for t in json.loads(_taxo_file.read_text(encoding='utf-8'))['themes']}
-              if _taxo_file.exists() else _fallback_names)
 UNIT_LABEL = {
     'vol1_1949-1975': '《重要教育文献》第一卷 1949–1975',
     'vol2_1976-1997': '《重要教育文献》第二卷 1976–1997',
     'vol3_1998-2002': '《重要教育文献》第三卷 1998–2002',
     'vol4_2003-2008': '《重要教育文献》第四卷 2003–2008',
 }
+FACET_LABELS = {
+    'theme': '主题', 'decade': '年代', 'source_group': '来源', 'source': '卷册',
+    'genre': '文种', 'has_wenhao': '文号',
+}
+FACET_VALUE_LABELS = {
+    'source_group': {'vol': '四卷教育文献', 'hb': '教育文献法令汇编'},
+    'has_wenhao': {'yes': '有文号', 'no': '无文号'},
+}
 
-CSS = ''':root{--fg:#1a1a1a;--muted:#6b6b6b;--card:#f6f4ef;--line:#d9d4c8;--accent:#7a2f1d}
-*{box-sizing:border-box}body{font-family:"Songti SC",SimSun,serif;color:var(--fg);margin:0;background:#fbfaf7}
-header.top{background:var(--card);border-bottom:1px solid var(--line);padding:.9rem 1.2rem;display:flex;gap:1.2rem;align-items:baseline;flex-wrap:wrap}
-header.top h1{font-size:1.15rem;margin:0}header.top nav a{color:var(--accent);text-decoration:none;font-size:.95rem;margin-right:.9rem}
-main{max-width:860px;margin:0 auto;padding:1.2rem}
-.meta{color:var(--muted);font-size:.92rem;margin:.4rem 0 1rem}
-.meta .tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 .45rem;margin:0 .3rem .3rem 0;background:#fff;font-size:.85rem}
-.doc h1{font-size:1.45rem;line-height:1.5;margin:.2rem 0}
-.doc p{line-height:1.95;margin:.85rem 0;text-indent:2em}
-.folio{color:var(--muted);font-size:.85rem;text-align:center;margin:1rem 0;text-indent:0}
-.cite{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;font-size:.9rem;line-height:1.8;margin:1.4rem 0}
-.cite b{font-size:.85rem;color:var(--muted)}
-.nav{display:flex;justify-content:space-between;margin:1.6rem 0 0;font-size:.95rem}
-.nav a{color:var(--accent);text-decoration:none}
-#search{margin:1.2rem 0 2rem}
-.stats{color:var(--muted);font-size:.92rem}
+CSS = ''':root{color-scheme:light;--bg:#f4f2eb;--paper:#fffefa;--ink:#202923;--muted:#526057;--line:#cdd3c8;--accent:#245443;--soft:#e6ede3;--mark:#f3e5a7;--reading:19px;--leading:1.95;font:15px/1.6 'PingFang SC','Microsoft YaHei',sans-serif}
+body.dark{color-scheme:dark;--bg:#1d2520;--paper:#252f28;--ink:#f0f2e9;--muted:#b7c5b8;--line:#4c5c50;--accent:#a7d6bc;--soft:#32493c;--mark:#685820}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg)}
+a{color:var(--accent);text-underline-offset:.23em}button,input,select,textarea{font:inherit;color:inherit}
+button,input,select,textarea{padding:.45rem .65rem;border:1px solid var(--line);border-radius:4px;background:var(--paper)}
+button{cursor:pointer}button:hover{border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+h1,.entry-title,.brand,.doc-article{font-family:'Songti SC','Noto Serif CJK SC','SimSun',serif}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+.mast,.shell,footer{max-width:1220px;margin:auto;padding-inline:clamp(16px,4vw,48px)}
+.mast{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:19px}
+.brand{font-weight:750;text-decoration:none;font-size:1.28rem}
+.stamp,.kicker{color:var(--accent);font-size:.77rem;letter-spacing:.13em;font-weight:700}
+.stamp{border:1px solid var(--line);padding:.15rem .48rem}
+.shell{padding-block:26px 52px}
+.intro{border-bottom:1px solid var(--line);padding-bottom:22px}
+h1{margin:.22rem 0 .45rem;font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.3}
+.muted{color:var(--muted)}p{margin:.45rem 0}
+.query{display:grid;grid-template-columns:9rem 1fr auto;gap:8px;margin-top:16px}
+.query input{min-width:0}.samples{margin-top:8px;font-size:.81rem}.samples a{margin-inline:6px}
+.layout{display:grid;grid-template-columns:215px minmax(0,1fr);gap:clamp(18px,4vw,52px);padding-top:23px}
+.facet details{border-top:1px solid var(--line);padding:.5rem 0}
+.facet summary{cursor:pointer;font-weight:600}
+.facet label{display:block;font-size:.92rem;padding:.14rem 0}
+.facet input{margin-right:.45rem}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tags{margin:.6rem 0}.tags button{font-size:.85rem;margin:0 .4rem .4rem 0}
+.record{border-bottom:1px solid var(--line);padding:1rem 0}
+.kicker{display:block;margin-bottom:.15rem}
+.entry-title{font-size:1.18rem;line-height:1.45}
+.snippet{font-size:.93rem;color:var(--muted)}
+mark{background:var(--mark);color:inherit;padding:0 .1em}
+.reader-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:1rem}
+.controls button{margin-left:.4rem}
+.read-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(18px,4vw,52px)}
+.reading article p{font-size:var(--reading);line-height:var(--leading);margin:1rem 0;text-indent:2em;font-family:'Songti SC','Noto Serif CJK SC','SimSun',serif}
+.folio{color:var(--muted);font-size:.85rem;text-align:center;text-indent:0!important}
+.side section{border-top:1px solid var(--line);padding:.8rem 0}
+.side h2{font-size:1rem;margin:.2rem 0 .5rem}
+.side dl{display:grid;grid-template-columns:5.5rem 1fr;gap:.3rem .6rem;font-size:.92rem;margin:0}
+.side dt{color:var(--muted)}
+.side dd{margin:0}
+.cite-inline{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;font-size:.9rem;margin:1.4rem 0}
+.empty{padding:2rem 0}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 .45rem;margin:0 .3rem .3rem 0;background:var(--paper);font-size:.85rem}
+@media(max-width:720px){.layout,.read-grid{grid-template-columns:1fr;gap:18px}
+.query{grid-template-columns:1fr auto}
+.facet label,.samples a{min-height:44px;display:inline-flex;align-items:center;gap:5px}
+.toolbar button,.controls button,.query input,.query button{min-height:44px}}
 footer{color:var(--muted);text-align:center;font-size:.85rem;padding:1.5rem;border-top:1px solid var(--line);margin-top:2rem}
 '''
 
@@ -64,31 +100,100 @@ HEAD = '''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><link rel="stylesheet" href="{root}assets/style.css"></head>
-<body><header class="top"><h1>中华人民共和国重要教育文献检索</h1>
-<nav><a href="{root}index.html">检索</a><a href="{root}about.html">关于</a></nav></header><main>'''
+<body><header><div class="mast"><a class="brand" href="{root}index.html">中国教育政策文献库</a>
+<span class="stamp">OCR 检索版</span></div></header><main class="shell">'''
 
 FOOT = '<footer>本站为 OCR 文本，繁体原件以简体呈现，引用请以纸质版或扫描件核对 · 供学术研究使用</footer></body></html>'
 
-UI_JS = '''<link rel="stylesheet" href="./pagefind/pagefind-ui.css">
-<script src="./pagefind/pagefind-ui.js"></script>
-<div id="search"></div>
+INDEX_JS = '''
+<script src="./pagefind/pagefind-modular-ui.js"></script>
+<div class="intro"><span class="kicker">馆藏检索</span>
+<h1>检索教育文献</h1>
+<p class="muted">按关键词找文件与段落，按主题、来源和年代缩小范围。不输入关键词也可按筛选浏览。</p>
+<form class="query" id="qform">
+  <label class="muted" for="q">关键词</label>
+  <input id="q" type="search" placeholder="输入关键词，例如：学制、义务教育、助学金" autocomplete="off">
+  <button class="primary">检索</button>
+</form>
+<div class="samples muted">试搜 <a href="#" data-s="学制">学制</a><a href="#" data-s="义务教育">义务教育</a><a href="#" data-s="助学金">助学金</a><a href="#" data-s="扫盲">扫盲</a></div></div>
+<div class="layout">
+<aside class="facet" aria-label="筛选条件"><div class="kicker">缩小范围</div><div id="facets"></div></aside>
+<section aria-label="检索结果">
+  <div class="toolbar"><strong id="count">输入关键词或使用筛选开始浏览</strong></div>
+  <div class="tags" id="tags"></div>
+  <div id="results"><p class="empty muted">开始检索后此处显示结果。</p></div>
+  <div style="text-align:center;margin-top:1rem"><button id="more" hidden>加载更多结果</button></div>
+</section></div>
 <script>
-window.addEventListener('DOMContentLoaded', () => {
-  new PagefindUI({ element: "#search", showImages: false,
-    translations: { placeholder: "检索标题、正文、文号…", search_label: "检索",
-      filters_heading: "筛选", zero_results: "未找到「[SEARCH_TERM]」相关文件",
-      many_results: "[COUNT] 条结果", one_result: "1 条结果",
-      searching: "检索中…" } });
-});
+'use strict';
+const THEME=%THEME%, FACETS=%FACETS%, VLAB=%VLAB%, ULABEL=%ULABEL%;
+const inst=new PagefindModularUI.Instance({bundlePath:'/pagefind/'});
+let shown=10,lastResults=null;
+const fstate={};
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vlab=(k,v)=>(VLAB[k]&&VLAB[k][v])||(k==='theme'?(THEME[v]||v):(k==='decade'?v+'年代':(k==='source'?(ULABEL[v]||v):v)));
+const activeList=()=>Object.keys(fstate).flatMap(k=>Object.keys(fstate[k]).filter(v=>fstate[k][v]).map(v=>[k,v]));
+const activeFilters=()=>{const o={};for(const[k,vs]of Object.entries(fstate)){const ks=Object.keys(vs);if(ks.length)o[k]=ks;}return o;};
+function rerun(){inst.searchFilters=activeFilters();inst.triggerSearch(document.getElementById('q').value.trim());}
+inst.on('filters',f=>{const box=document.getElementById('facets');
+  const keys=['theme','source_group','source','decade','genre','has_wenhao'];
+  box.innerHTML=keys.map(k=>{const vals=Object.entries(f.available[k]||{});if(!vals.length)return '';
+    return `<details ${k==='theme'||activeList().some(([kk])=>kk===k)?'open':''}><summary>${e(FACETS[k]||k)}</summary>`+
+      vals.sort((a,b)=>b[1]-a[1]).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');
+  box.querySelectorAll('input[type=checkbox]').forEach(x=>x.onchange=()=>{const k=x.dataset.k,v=x.dataset.v;
+    fstate[k]=fstate[k]||{};if(x.checked)fstate[k][v]=true;else delete fstate[k][v];rerun();});});
+function renderTags(){const box=document.getElementById('tags');
+  box.innerHTML=activeList().map(([k,v])=>`<button data-remove="${k}" data-value="${e(v)}">${e(vlab(k,v))} ×</button>`).join('')
+   +(activeList().length?'<button data-remove="__all">清除筛选</button>':'');
+  box.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{const k=b.dataset.remove;
+    if(k==='__all'){Object.keys(fstate).forEach(x=>delete fstate[x]);}
+    else{delete fstate[k][b.dataset.value];}
+    rerun();});}
+inst.on('results',res=>{lastResults=res;shown=10;renderTags();
+  const box=document.getElementById('results');box.innerHTML='';
+  if(!res.results.length){document.getElementById('count').textContent='0 条结果';
+    box.innerHTML='<p class="empty muted">没有符合条件的结果。试试减少筛选项或换一个关键词。</p>';
+    document.getElementById('more').hidden=true;return;}
+  document.getElementById('count').textContent=`共 ${res.results.length.toLocaleString('zh-CN')} 条结果`;
+  res.results.slice(0,shown).forEach(r=>r.data().then(d=>{if(!box.isConnected)return;
+    const sec=document.createElement('section');sec.className='record';
+    const kicker=`${e(d.meta.date||'')} · ${e(d.meta.genre||'')}`;
+    sec.innerHTML=`<span class="kicker muted">${kicker}</span>
+      <a class="entry-title" href="${e(d.url)}">${d.meta.title||''}</a>
+      <div class="meta muted">${e(d.meta.unit_label||'')}${d.meta.catalog_title?' · 目录题：'+e(d.meta.catalog_title):''}</div>
+      <p class="snippet">${d.excerpt||''}</p>`;
+    box.appendChild(sec);}));
+  document.getElementById('more').hidden=shown>=res.results.length;
+  document.getElementById('more').onclick=()=>{shown+=10;render();};});
+const input=document.getElementById('q');
+document.getElementById('qform').onsubmit=ev=>{ev.preventDefault();inst.triggerSearch(input.value.trim());};
+input.addEventListener('input',()=>{clearTimeout(window.__t);window.__t=setTimeout(()=>inst.triggerSearch(input.value.trim()),350);});
+document.querySelectorAll('[data-s]').forEach(a=>a.onclick=ev=>{ev.preventDefault();input.value=a.dataset.s;inst.triggerSearch(a.dataset.s);});
+inst.triggerSearch('');
+</script>
+'''
+
+READER_JS = '''
+<div class="reader-top"><a href="../index.html">← 返回检索</a>
+<div class="controls"><button id="size" type="button">字号</button>
+<button id="leading" type="button">行距</button>
+<button id="theme" type="button" aria-pressed="false">夜间</button></div></div>
+<script>
+'use strict';
+const pref=(k,v)=>localStorage.setItem('r-'+k,v),get=(k,v)=>localStorage.getItem('r-'+k)||v;
+function setting(id,key,values,css,label){const btn=document.getElementById(id);let i=Math.max(0,values.indexOf(get(key,values[0])));
+  const apply=()=>{document.documentElement.style.setProperty(css,values[i]);btn.textContent=label+' '+values[i];};
+  apply();btn.onclick=()=>{i=(i+1)%values.length;pref(key,values[i]);apply()};}
+setting('size','size',['19px','22px','25px','17px'],'--reading','字号');
+setting('leading','leading',['1.95','2.3','1.65'],'--leading','行距');
+const themeBtn=document.getElementById('theme');
+const applyTheme=on=>{document.body.classList.toggle('dark',on);themeBtn.textContent=on?'日间':'夜间';themeBtn.setAttribute('aria-pressed',String(on))};
+applyTheme(get('dark','0')==='1');themeBtn.onclick=()=>{const on=!document.body.classList.contains('dark');pref('dark',on?'1':'0');applyTheme(on)};
 </script>'''
 
 
 def simp(s):
     return HanziConv.toSimplified(s)
-
-
-def norm(s):
-    return re.sub(r'[\s\u3000，。、“”‘’《》()（）·.．\-——]', '', simp(s))
 
 
 def unit_group(u):
@@ -123,7 +228,7 @@ def doc_page(r, prev_id, next_id):
     tags = (r.get('themes') or {}).get('tags', [])
     tag_html = ' '.join(f'<span class="tag">{escape(THEME_NAME.get(t["id"], t["id"]))}</span>'
                         for t in tags)
-    meta_bits = [f'{escape(unit_label(r["unit"]))}', escape(fmt_date(iso)),
+    meta_bits = [escape(unit_label(r['unit'])), escape(fmt_date(iso)),
                  escape(simp(r.get('genre') or '文种待核'))]
     if r.get('wenhao'):
         meta_bits.append('文号 ' + escape(simp(r['wenhao'][0]['raw'])))
@@ -132,42 +237,53 @@ def doc_page(r, prev_id, next_id):
     meta = ' · '.join(meta_bits)
 
     paras = []
-    for p in r['body']['paras']:
+    for i, p in enumerate(r['body']['paras']):
         folio = re.search(r'（原文第(\d+)页）', p)
         txt = simp(p)
         if folio and len(p) <= 12:
-            paras.append(f'<p class="folio">— 原文第 {folio.group(1)} 页 —</p>')
+            paras.append(f'<p class="folio" id="p{i + 1}">— 原文第 {folio.group(1)} 页 —</p>')
         else:
-            paras.append(f'<p>{escape(txt)}</p>')
+            paras.append(f'<p id="p{i + 1}">{escape(txt)}</p>')
 
     cat = r.get('book_category')
-    cat_line = f'<p class="meta">原书分类：{escape(simp(cat))}</p>' if cat else ''
-
     pages = r.get('pages') or []
     page_note = ''
     if pages:
-        pp = f"{pages[0]}" if len(pages) == 1 else f"{pages[0]}–{pages[-1]}"
-        page_note = f'<p class="meta">原书页码（重 OCR 分册）：{pp}</p>'
+        pp = pages[0] if len(pages) == 1 else f'{pages[0]}–{pages[-1]}'
+        page_note = f'<dt>印本页码</dt><dd>{pp}（重 OCR 分册）</dd>'
 
-    cite = (f'<div class="cite"><b>引用格式</b><br>'
-            f'《{escape(simp(title))}》，{escape(unit_label(r["unit"]))}，'
-            f'{escape(fmt_date(iso))}。中华人民共和国重要教育文献检索库（OCR 版）。'
-            f'记录号 {r["id"]}。</div>')
+    cite = (f'《{escape(simp(title))}》（{escape(fmt_date(iso))}），载{escape(unit_label(r["unit"]))}。'
+            f'中国教育政策文献库（OCR 版）：../doc/{r["id"]}.html')
 
-    nav_l = f'<a href="doc/{prev_id}.html">← 上一件</a>' if prev_id else '<span></span>'
-    nav_r = f'<a href="doc/{next_id}.html">下一件 →</a>' if next_id else '<span></span>'
+    nav_l = f'<a href="{prev_id}.html">← 上一件</a>' if prev_id else '<span></span>'
+    nav_r = f'<a href="{next_id}.html">下一件 →</a>' if next_id else '<span></span>'
 
     filters = filter_divs(r, iso)
-    meta_attr = f'<div data-pagefind-meta="record_id:{r["id"]}" data-pagefind-meta="date:{escape(iso or "unknown")}"></div>'
-    return (HEAD.format(title=escape(simp(title)[:60]) + ' · 教育文献检索库', root='../')
-            + f'<body-note></body-note>'
-            + f'{filters}{meta_attr}<article class="doc" data-pagefind-body>'
+    meta_attr = (f'<div data-pagefind-meta="record_id:{r["id"]}" '
+                 f'data-pagefind-meta="unit_label:{escape(unit_label(r["unit"]))}" '
+                 f'data-pagefind-meta="genre:{escape(simp(r.get("genre") or ""))}" '
+                 f'data-pagefind-meta="date:{escape(iso or "unknown")}"></div>')
+    return (HEAD.format(title=escape(simp(title)[:60]) + ' · 中国教育政策文献库', root='../')
+            + READER_JS
+            + f'{filters}{meta_attr}<div class="read-grid">'
+            + '<div class="reading"><span class="kicker">文献阅读 / OCR 文本</span>'
             + f'<h1>{escape(simp(title))}</h1>'
-            + f'<p class="meta">{meta}</p>'
-            + (f'<p class="meta">主题：{tag_html}</p>' if tag_html else '')
-            + cat_line + page_note
-            + ''.join(paras) + cite
-            + f'<div class="nav">{nav_l}{nav_r}</div></article>' + FOOT)
+            + f'<p class="muted">{meta}</p>'
+            + (f'<p class="muted">主题：{tag_html}</p>' if tag_html else '')
+            + '<p class="muted">以下为 OCR 文本，繁体原件以简体呈现；引用请核对印本。</p>'
+            + f'<article class="doc-article">{"".join(paras)}</article>'
+            + f'<div class="cite-inline"><b>引用草稿</b><br>{cite}</div>'
+            + f'<div style="display:flex;justify-content:space-between">{nav_l}{nav_r}</div></div>'
+            + '<aside class="side" aria-label="出处与著录"><section><h2>出处与著录</h2><dl>'
+            + f'<dt>来源</dt><dd>{escape(unit_label(r["unit"]))}</dd>'
+            + f'<dt>日期</dt><dd>{escape(fmt_date(iso))}</dd>'
+            + page_note
+            + (f'<dt>目录题</dt><dd>{escape(simp((r.get("catalog") or {}).get("title") or ""))}</dd>'
+               if (r.get('catalog') or {}).get('title') else '')
+            + (f'<dt>原书分类</dt><dd>{escape(simp(cat))}</dd>' if cat else '')
+            + (f'<dt>文号</dt><dd>{escape(simp(r["wenhao"][0]["raw"]))}</dd>' if r.get('wenhao') else '')
+            + (f'<dt>署名</dt><dd>{escape(simp(r["speaker"]))}</dd>' if r.get('speaker') else '')
+            + '</dl></section></aside></div>' + FOOT)
 
 
 def main():
@@ -188,12 +304,11 @@ def main():
     stubs = sum(1 for r in recs if r.get('stub'))
     chars = sum(r['body']['n_chars'] for r in recs)
 
-    # unit-adjacent prev/next
     ids_by_unit = {}
     for r in recs:
         ids_by_unit.setdefault(r['unit'], []).append(r['id'])
 
-    for i, r in enumerate(recs):
+    for r in recs:
         unit_ids = ids_by_unit[r['unit']]
         pos = unit_ids.index(r['id'])
         prev_id = unit_ids[pos - 1] if pos > 0 else None
@@ -201,28 +316,29 @@ def main():
         (out / 'doc' / f'{r["id"]}.html').write_text(doc_page(r, prev_id, next_id),
                                                      encoding='utf-8')
 
-    stats = (f'收录 {len(recs) - stubs} 件文献（另有 {stubs} 件残条待核），'
-             f'正文约 {chars // 10000} 万字，时间跨度 1949–2008。')
-    index_html = (HEAD.format(title='中华人民共和国重要教育文献检索', root='./')
-                  + '<h1 style="font-size:1.5rem">中华人民共和国重要教育文献检索库</h1>'
-                  + f'<p class="stats">{stats}</p>'
-                  + '<p class="stats">支持全文检索；左侧/上方筛选：主题（26 类）、年代、来源卷册、文种、有无文号。'
-                    '点击结果进入原文页，可逐件阅读并获取引用格式。</p>'
-                  + UI_JS + FOOT)
+    stats = (f'收录 {len(recs) - stubs:,} 件文献（另有 {stubs} 件残条待核），'
+             f'正文约 {chars // 10000:,} 万字，时间跨度 1949–2008。')
+
+    js_theme = json.dumps(THEME_NAME, ensure_ascii=False)
+    js_facets = json.dumps(FACET_LABELS, ensure_ascii=False)
+    js_vlab = json.dumps(FACET_VALUE_LABELS, ensure_ascii=False)
+    js_ulabel = json.dumps(UNIT_LABEL, ensure_ascii=False)
+    index_js = (INDEX_JS.replace('%THEME%', js_theme).replace('%FACETS%', js_facets)
+                .replace('%VLAB%', js_vlab).replace('%ULABEL%', js_ulabel))
+    index_html = (HEAD.format(title='中国教育政策文献库 · 检索', root='./')
+                  + index_js + FOOT)
     (out / 'index.html').write_text(index_html, encoding='utf-8')
 
-    about = (HEAD.format(title='关于本站', root='./')
-             + '<h1>关于本站</h1>'
-             + '<div class="doc">'
+    about = (HEAD.format(title='关于本站 · 中国教育政策文献库', root='./')
+             + '<h1>关于本站</h1><div class="doc-article">'
              + '<p>本检索库收录《中华人民共和国重要教育文献》（1949–2008，四卷）与'
-             '《教育文献法令汇编》（1949–1963，十二分册）的 OCR 文本，共 5,684 条记录。'
-             '文本经版面识别（PP-DocLayoutV3）与 OCR（PP-OCRv6）流水线生成，'
-             '按“件”切分并标注：标题（含目录题对齐）、日期、发文机关与署名、文种、本件文号、'
-             '原书分类、印本页码与 26 类主题。</p>'
+             '《教育文献法令汇编》（1949–1963，十二分册）的 OCR 文本，按“件”切分并标注：'
+             '标题（含目录题对齐）、日期、发文机关与署名、文种、本件文号、原书分类、'
+             '印本页码与 26 类主题。</p>'
              + '<p>检索端在构建时将文字归一化为简体（原件含繁体），因此简体查询可命中繁体原文；'
-             '呈现同样使用简体。引用与核对请以纸质版或原书扫描件为准。</p>'
-             + '<p>主题标注由规则与语言模型双通道生成并合并：两通道一致的记录占 94%；'
-             '不确定条目带仲裁备注，不参与默认筛选之外的特殊处理。</p>'
+             '呈现同样使用简体。阅读页可调节字号与行距，并提供夜间模式与引用草稿。</p>'
+             + '<p>主题标注由规则与语言模型双通道生成：两通道一致的记录占 94%；'
+             '不确定条目带仲裁备注。</p>'
              + '<p>本站内容为政府公文与公开出版物之 OCR 副本，供学术研究使用。</p></div>' + FOOT)
     (out / 'about.html').write_text(about, encoding='utf-8')
     n_pages = len(list((out / 'doc').glob('*.html')))
