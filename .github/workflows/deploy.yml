@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - run: cp eval.html site_public/eval.html 2>/dev/null || true
       - run: npx -y pagefind@1.6.0 --site site_public
       - uses: actions/configure-pages@v5
         with:
