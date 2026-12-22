@@ -64,6 +64,7 @@ h1{margin:.22rem 0 .45rem;font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.3}
 .muted{color:var(--muted)}p{margin:.45rem 0}
 .query{display:grid;grid-template-columns:9rem 1fr auto;gap:8px;margin-top:16px}
 .query input{min-width:0}.samples{margin-top:8px;font-size:.81rem}.samples a{margin-inline:6px}
+#filter-toggle{display:none}
 .layout{display:grid;grid-template-columns:215px minmax(0,1fr);gap:clamp(18px,4vw,52px);padding-top:23px}
 .facet details{border-top:1px solid var(--line);padding:.5rem 0}
 .facet summary{cursor:pointer;font-weight:600}
@@ -89,10 +90,20 @@ mark{background:var(--mark);color:inherit;padding:0 .1em}
 .cite-inline{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;font-size:.9rem;margin:1.4rem 0}
 .empty{padding:2rem 0}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 .45rem;margin:0 .3rem .3rem 0;background:var(--paper);font-size:.85rem}
-@media(max-width:720px){.layout,.read-grid{grid-template-columns:1fr;gap:18px}
-.query{grid-template-columns:1fr auto}
-.facet label,.samples a{min-height:44px;display:inline-flex;align-items:center;gap:5px}
-.toolbar button,.controls button,.query input,.query button{min-height:44px}}
+@media(max-width:720px){body{-webkit-text-size-adjust:100%}
+.record,.doc-article p,.side dd{overflow-wrap:anywhere}
+.query{grid-template-columns:1fr auto}.query label{display:none}
+#filter-toggle{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;width:100%;justify-content:center;margin:0 0 .6rem}
+.facet{display:none;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:.4rem .8rem .8rem;margin-bottom:14px}
+.facet.open{display:block}
+.facet details,.facet summary{min-height:44px}
+.facet summary{display:flex;align-items:center}
+.record{padding:1rem 0}
+.read-grid{grid-template-columns:1fr!important}
+.reading article p{font-size:var(--reading);line-height:var(--leading)}
+.toolbar button,.controls button,.query input,.query button,#more{min-height:44px}
+.tags button{min-height:44px;display:inline-flex;align-items:center}
+.side{font-size:.95rem}}
 footer{color:var(--muted);text-align:center;font-size:.85rem;padding:1.5rem;border-top:1px solid var(--line);margin-top:2rem}
 '''
 
@@ -115,6 +126,7 @@ INDEX_JS = '''
   <input id="q" type="search" placeholder="输入关键词，例如：学制、义务教育、助学金" autocomplete="off">
   <button class="primary">检索</button>
 </form>
+<button id="filter-toggle" type="button">☰ 筛选条件</button>
 <div class="samples muted">试搜 <a href="#" data-s="学制">学制</a><a href="#" data-s="义务教育">义务教育</a><a href="#" data-s="助学金">助学金</a><a href="#" data-s="扫盲">扫盲</a></div></div>
 <div class="layout">
 <aside class="facet" aria-label="筛选条件"><div class="kicker">缩小范围</div><div id="facets"></div></aside>
@@ -169,6 +181,8 @@ const input=document.getElementById('q');
 document.getElementById('qform').onsubmit=ev=>{ev.preventDefault();inst.triggerSearch(input.value.trim());};
 input.addEventListener('input',()=>{clearTimeout(window.__t);window.__t=setTimeout(()=>inst.triggerSearch(input.value.trim()),350);});
 document.querySelectorAll('[data-s]').forEach(a=>a.onclick=ev=>{ev.preventDefault();input.value=a.dataset.s;inst.triggerSearch(a.dataset.s);});
+const ft=document.getElementById('filter-toggle');
+ft.onclick=()=>{const f=document.querySelector('.facet');f.classList.toggle('open');ft.textContent=f.classList.contains('open')?'✕ 收起筛选':'☰ 筛选条件';};
 inst.triggerSearch('');
 </script>
 '''
