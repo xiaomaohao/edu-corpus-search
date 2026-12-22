@@ -139,7 +139,7 @@ INDEX_JS = '''
 <script>
 'use strict';
 const THEME=%THEME%, FACETS=%FACETS%, VLAB=%VLAB%, ULABEL=%ULABEL%;
-const inst=new PagefindModularUI.Instance({bundlePath:'/pagefind/'});
+const inst=new PagefindModularUI.Instance({bundlePath:'./pagefind/'});
 let shown=10,lastResults=null;
 const fstate={};
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
