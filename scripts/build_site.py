@@ -49,7 +49,7 @@ UNIT_LABEL = {
 }
 FACET_LABELS = {
     'theme': '主题', 'decade': '年代', 'source': '卷册',
-    'genre': '文种', 'has_wenhao': '文号',
+    'genre': '文种',
 }
 FACET_VALUE_LABELS = {
     'source_group': {'vol': '四卷教育文献', 'hb': '教育文献法令汇编'},
@@ -161,7 +161,7 @@ const activeList=()=>Object.keys(fstate).flatMap(k=>Object.keys(fstate[k]).filte
 const activeFilters=()=>{const o={};for(const[k,vs]of Object.entries(fstate)){const ks=Object.keys(vs);if(ks.length)o[k]=ks;}return o;};
 function rerun(){inst.searchFilters=activeFilters();inst.triggerSearch(document.getElementById('q').value.trim());}
 inst.on('filters',f=>{const box=document.getElementById('facets');
-  const keys=['theme','source','decade','genre','has_wenhao'];
+  const keys=['theme','source','decade','genre'];
   box.innerHTML=keys.map(k=>{const vals=Object.entries(f.available[k]||{});if(!vals.length)return '';
     return `<details ${k==='theme'||activeList().some(([kk])=>kk===k)?'open':''}><summary>${e(FACETS[k]||k)}</summary>`+
       vals.sort((a,b)=>b[1]-a[1]).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');
@@ -251,8 +251,7 @@ def fmt_date(iso):
 def filter_divs(r, iso):
     _year = int(iso[:4]) if iso[:4].isdigit() else None
     decade = (iso[:3] + '0') if _year and 1949 <= _year <= 2008 else 'unknown'
-    wh = 'yes' if r.get('wenhao') else 'no'
-    items = [('decade', decade), ('source', r['unit']), ('has_wenhao', wh),
+    items = [('decade', decade), ('source', r['unit']),
              ('genre', simp(r.get('genre') or '未分类'))]
     items += [('theme', t['id']) for t in (r.get('themes') or {}).get('tags', [])]
     return ''.join(f'<div data-pagefind-filter="{k}:{escape(v)}"></div>' for k, v in items)
