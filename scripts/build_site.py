@@ -49,7 +49,7 @@ UNIT_LABEL = {
 }
 FACET_LABELS = {
     'theme': '主题', 'decade': '年代', 'source': '卷册',
-    'genre': '文种',
+    'genre': '文种', 'issuer': '发文单位',
 }
 FACET_VALUE_LABELS = {
     'source_group': {'vol': '四卷教育文献', 'hb': '教育文献法令汇编'},
@@ -161,7 +161,7 @@ const activeList=()=>Object.keys(fstate).flatMap(k=>Object.keys(fstate[k]).filte
 const activeFilters=()=>{const o={};for(const[k,vs]of Object.entries(fstate)){const ks=Object.keys(vs);if(ks.length)o[k]=ks;}return o;};
 function rerun(){inst.searchFilters=activeFilters();inst.triggerSearch(document.getElementById('q').value.trim());}
 inst.on('filters',f=>{const box=document.getElementById('facets');
-  const keys=['theme','source','decade','genre'];
+  const keys=['theme','issuer','source','decade','genre'];
   box.innerHTML=keys.map(k=>{const vals=Object.entries(f.available[k]||{});if(!vals.length)return '';
     return `<details ${k==='theme'||activeList().some(([kk])=>kk===k)?'open':''}><summary>${e(FACETS[k]||k)}</summary>`+
       vals.sort((a,b)=>b[1]-a[1]).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');
@@ -253,6 +253,8 @@ def filter_divs(r, iso):
     decade = (iso[:3] + '0') if _year and 1949 <= _year <= 2008 else 'unknown'
     items = [('decade', decade), ('source', r['unit']),
              ('genre', simp(r.get('genre') or '未分类'))]
+    iss = [simp(x) for x in (r.get('issuers') or [])[:2]] or ['其他']
+    items += [('issuer', x) for x in iss]
     items += [('theme', t['id']) for t in (r.get('themes') or {}).get('tags', [])]
     return ''.join(f'<div data-pagefind-filter="{k}:{escape(v)}"></div>' for k, v in items)
 
@@ -265,6 +267,9 @@ def doc_page(r, prev_id, next_id):
                         for t in tags)
     meta_bits = [escape(unit_label(r['unit'])), escape(fmt_date(iso)),
                  escape(simp(r.get('genre') or '文种待核'))]
+    issuers = [simp(x) for x in (r.get('issuers') or [])]
+    if issuers:
+        meta_bits.append('发文单位 ' + escape('、'.join(issuers[:3])))
     if r.get('wenhao'):
         meta_bits.append('文号 ' + escape(simp(r['wenhao'][0]['raw'])))
     if r.get('speaker'):
@@ -316,6 +321,8 @@ def doc_page(r, prev_id, next_id):
             + (f'<dt>目录题</dt><dd>{escape(simp((r.get("catalog") or {}).get("title") or ""))}</dd>'
                if (r.get('catalog') or {}).get('title') else '')
             + (f'<dt>原书分类</dt><dd>{escape(simp(cat))}</dd>' if cat else '')
+            + (f'<dt>发文单位</dt><dd>{escape("、".join(simp(x) for x in (r.get("issuers") or [])[:3]))}</dd>'
+               if r.get('issuers') else '')
             + (f'<dt>文号</dt><dd>{escape(simp(r["wenhao"][0]["raw"]))}</dd>' if r.get('wenhao') else '')
             + (f'<dt>署名</dt><dd>{escape(simp(r["speaker"]))}</dd>' if r.get('speaker') else '')
             + '</dl></section></aside></div>' + FOOT)
