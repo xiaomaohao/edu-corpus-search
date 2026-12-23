@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate llm_out2 outputs, merge (protected), and report theme coverage."""
+"""Validate an llm_out* directory, merge (protected), and report theme coverage."""
 import json
 import glob
 import subprocess
@@ -8,12 +8,13 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path('/Users/yangyongye/Documents/Learning_python/ocr')
+OUTDIR = ROOT / (sys.argv[1] if len(sys.argv) > 1 else 'data/eval/llm_out2')
 VALID = {t['id'] for t in json.load(
     open(ROOT / 'data/site_audit/theme_taxonomy_draft.json', encoding='utf-8'))['themes']}
 
 total_lines = 0
 problems = []
-for f in sorted(glob.glob(str(ROOT / 'data/eval/llm_out2/*.out.jsonl'))):
+for f in sorted(glob.glob(str(OUTDIR / '*.out.jsonl'))):
     ids_in = [json.loads(l)['id'] for l in open(f, encoding='utf-8')]
     n = 0
     for l in open(f, encoding='utf-8'):
@@ -31,14 +32,14 @@ for f in sorted(glob.glob(str(ROOT / 'data/eval/llm_out2/*.out.jsonl'))):
     if n != len(ids_in):
         problems.append(f'{Path(f).name} 行数 {n}!={len(ids_in)}')
     total_lines += n
-print('outputs:', len(glob.glob(str(ROOT / "data/eval/llm_out2/*.out.jsonl"))),
+print('outputs:', len(glob.glob(str(OUTDIR / '*.out.jsonl'))),
       '| lines:', total_lines, '| problems:', len(problems))
 for p in problems[:6]:
     print(' ', p)
 
 r = subprocess.run(['env', '-u', 'PYTHONPATH', '-u', 'VIRTUAL_ENV',
                     '/usr/local/bin/python3', 'scripts/merge_themes.py',
-                    str(ROOT / 'data/eval/llm_out2')],
+                    str(OUTDIR)],
                    capture_output=True, text=True, cwd=str(ROOT))
 print('--- merge ---')
 print(r.stdout[-600:] or r.stderr[-400:])
