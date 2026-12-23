@@ -338,10 +338,10 @@ def doc_page(r, prev_id, next_id):
             + (f'<p class="muted">主题：{tag_html}</p>' if tag_html else '')
             + '<p class="muted">以下为 OCR 文本，繁体原件以简体呈现；引用请核对印本。</p>'
             + (f'<article class="doc-article">{"".join(paras)}</article>'
-               if paras else
+               if any(re.sub(r'<[^>]+>', '', p).strip() for p in paras) else
                ('<div class="empty muted" style="border:1px solid var(--line);padding:14px;border-radius:6px">'
                 + ('本条目为目录著录条目，正文已收录于：<b>'
-                   + '；'.join(f'<a href="doc/{fid}.html">{escape(titles.get(fid, fid))}</a>' for fid in r.get('full_text_in') or [])
+                   + '；'.join(f'<a href="doc/{fid}.html">{escape(TITLES.get(fid, fid))}</a>' for fid in r.get('full_text_in') or [])
                    + '</b>。请点击链接阅读全文。'
                    if r.get('full_text_in') else
                    '本条目暂无全文：原件正文在转录中缺失，已列入待补清单（源扫描件可回补）。')
