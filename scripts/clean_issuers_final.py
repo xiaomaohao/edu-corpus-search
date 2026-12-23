@@ -112,23 +112,12 @@ def simp(s):
 
 
 def build_known(names_all):
-    """seed names; exclude compound strings (contain a shorter candidate inside),
-    so junk concatenations get split instead of matching themselves."""
-    cand = {k for k in (set(names_all) | set(CANON)) if len(k) >= 2}
-    for a in list(cand):
+    ks = set(names_all) | set(CANON)
+    for a in list(ks):
         for p in PREFIX_TOKENS:
             if a.startswith(p) and len(a) > len(p):
-                cand.add(a[len(p):])
-    seeds = set()
-    for a in cand:
-        compound = False
-        for b in cand:
-            if b != a and len(b) >= 3 and b in a:
-                compound = True
-                break
-        if not compound:
-            seeds.add(a)
-    return sorted(seeds, key=len, reverse=True)
+                ks.add(a[len(p):])
+    return sorted([k for k in ks if len(k) >= 2], key=len, reverse=True)
 
 
 def try_split_concat(s, known):
@@ -232,8 +221,11 @@ def resolve_one(v, known, stats):
             return ('iss', [CANON.get(head, head)])
         stats['dropped'] += 1
         return None
-    # concat split / prefix fold (only if genuine restructure)
+    # concat split / prefix fold (only if genuine restructure;
+    # single no-op retry without the string itself → splits junk-prefix variants)
     parts = try_split_concat(s, known)
+    if parts and len(parts) == 1 and parts[0] == s and len(s) > 3:
+        parts = try_split_concat(s, [k for k in known if k != s])
     if parts and (len(parts) >= 2 or parts[0] != s):
         stats['split'] += 1
         return ('iss', [CANON.get(x, x) for x in parts])
