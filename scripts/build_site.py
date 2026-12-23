@@ -48,8 +48,8 @@ UNIT_LABEL = {
     'hb_1963': '教育文献法令汇编1963',
 }
 FACET_LABELS = {
-    'theme': '主题', 'decade': '年代', 'source': '卷册',
-    'genre': '文种', 'issuer': '发文单位',
+    'theme': '主题分类', 'decade': '发文年代', 'source': '所属卷册',
+    'genre': '公文文种', 'issuer': '发文单位',
 }
 FACET_VALUE_LABELS = {
     'decade': {'unknown': '年代待核'},
@@ -74,7 +74,7 @@ header{background:var(--paper);border-bottom:1px solid var(--line)}
 h1{margin:.22rem 0 .45rem;font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.3}
 .muted{color:var(--muted)}p{margin:.45rem 0}
 .query{display:grid;grid-template-columns:9rem 1fr auto;gap:8px;margin-top:16px}
-.query input{min-width:0}.samples{margin-top:8px;font-size:.81rem}.samples a{margin-inline:6px}
+.query input{min-width:0}
 #filter-toggle{display:none}
 .layout{display:grid;grid-template-columns:215px minmax(0,1fr);gap:clamp(18px,4vw,52px);padding-top:23px}
 .facet details{border-top:1px solid var(--line);padding:.5rem 0}
@@ -193,7 +193,6 @@ inst.on('results',res=>{lastResults=res;shown=10;renderTags();
 const input=document.getElementById('q');
 document.getElementById('qform').onsubmit=ev=>{ev.preventDefault();inst.triggerSearch(input.value.trim());};
 input.addEventListener('input',()=>{clearTimeout(window.__t);window.__t=setTimeout(()=>inst.triggerSearch(input.value.trim()),350);});
-document.querySelectorAll('[data-s]').forEach(a=>a.onclick=ev=>{ev.preventDefault();input.value=a.dataset.s;inst.triggerSearch(a.dataset.s);});
 const ft=document.getElementById('filter-toggle');
 ft.onclick=()=>{const f=document.querySelector('.facet');f.classList.toggle('open');ft.textContent=f.classList.contains('open')?'✕ 收起筛选':'☰ 筛选条件';};
 inst.triggerSearch('');
