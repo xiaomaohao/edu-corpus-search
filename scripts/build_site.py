@@ -134,11 +134,11 @@ INDEX_JS = '''
 <p class="muted">按关键词找文件与段落，按主题、来源和年代缩小范围。不输入关键词也可按筛选浏览。</p>
 <form class="query" id="qform">
   <label class="muted" for="q">关键词</label>
-  <input id="q" type="search" placeholder="输入关键词，例如：学制、义务教育、助学金" autocomplete="off">
+  <input id="q" type="search" placeholder="输入关键词检索" autocomplete="off">
   <button class="primary">检索</button>
 </form>
 <button id="filter-toggle" type="button">☰ 筛选条件</button>
-<div class="samples muted">试搜 <a href="#" data-s="学制">学制</a><a href="#" data-s="义务教育">义务教育</a><a href="#" data-s="助学金">助学金</a><a href="#" data-s="扫盲">扫盲</a></div></div>
+</div>
 <div class="layout">
 <aside class="facet" aria-label="筛选条件"><div class="kicker">缩小范围</div><div id="facets"></div></aside>
 <section aria-label="检索结果">
