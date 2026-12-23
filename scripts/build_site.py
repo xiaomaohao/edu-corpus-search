@@ -369,17 +369,34 @@ def main():
                   + index_js + FOOT)
     (out / 'index.html').write_text(index_html, encoding='utf-8')
 
+    n_all = len(recs)
+    themed = sum(1 for r in recs if (r.get('themes') or {}).get('tags'))
+    dated = sum(1 for r in recs if (r.get('dates') or [{}])[0].get('value'))
+    issued = sum(1 for r in recs if r.get('issuers'))
+    wh = sum(1 for r in recs if r.get('wenhao'))
     about = (HEAD.format(title='关于本站 · 中国教育政策文献库', root='./')
              + '<h1>关于本站</h1><div class="doc-article">'
              + '<p>本检索库收录《中华人民共和国重要教育文献》（1949–2008，四卷）与'
-             '《教育文献法令汇编》（1949–1963，十二分册）的 OCR 文本，按“件”切分并标注：'
-             '标题（含目录题对齐）、日期、发文机关与署名、文种、本件文号、原书分类、'
-             '印本页码与 26 类主题。</p>'
-             + '<p>检索端在构建时将文字归一化为简体（原件含繁体），因此简体查询可命中繁体原文；'
-             '呈现同样使用简体。阅读页可调节字号与行距，并提供夜间模式与引用草稿。</p>'
-             + '<p>主题标注由规则与语言模型双通道生成：两通道一致的记录占 94%；'
-             '不确定条目带仲裁备注。</p>'
-             + '<p>本站内容为政府公文与公开出版物之 OCR 副本，供学术研究使用。</p></div>' + FOOT)
+             '《教育文献法令汇编》（1949–1963，十二分册）的 OCR 文本，按“件”切分，'
+             f'现存 <strong>{n_all:,} 件</strong>。每件著录：标题（含目录题对齐与修复）、'
+             '日期、发文单位、文种、文号、原书分类、印本页码与 26 类主题标签。</p>'
+             + f'<p>数据覆盖（构建时实算）：主题 <strong>{themed:,}／{n_all:,}'
+             f'（{themed / n_all:.1%}）</strong>，26 类主题体系；'
+             f'日期 {dated / n_all:.1%}（缺失者按目录或分册年份回填，'
+             '无法确证者标“日期待核”）；'
+             f'发文单位 {issued / n_all:.1%}（缺失者归“其他”）；'
+             f'文号 {wh / n_all:.1%}。</p>'
+             + '<p>缩小范围提供五栏筛选：主题、发文单位、卷册、年代、文种。'
+             '检索端在构建时将文字归一化为简体（原件含繁体），简体查询可命中繁体原文；'
+             '支持引号短语精确匹配。阅读页可调节字号与行距，'
+             '提供夜间模式与引用草稿。</p>'
+             + '<p>数据质量修订：OCR 误读年份已按分册年份订正；缺失发文年份按目录'
+             '（目录按年编排）与汇编分册回填；汇编目录 1,703 条底账已与正文逐条核对，'
+             '此前“缺文”经溯源确认为切分/题名问题并已修复；无法归类的碎片记录'
+             '（纯日期行、页码行、单位行）已并入邻件或移除，全程留有可复查清单。</p>'
+             + '<p>OCR 原文可能存在误识，引用时请以印本页码核对原件。'
+             '本站内容为政府公文与公开出版物之 OCR 副本，供学术研究使用。</p></div>'
+             + FOOT)
     (out / 'about.html').write_text(about, encoding='utf-8')
     # prune stale doc pages (records removed since last build)
     expected = {f'{r["id"]}.html' for r in recs}
