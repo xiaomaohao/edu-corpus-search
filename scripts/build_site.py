@@ -381,6 +381,11 @@ def main():
              '不确定条目带仲裁备注。</p>'
              + '<p>本站内容为政府公文与公开出版物之 OCR 副本，供学术研究使用。</p></div>' + FOOT)
     (out / 'about.html').write_text(about, encoding='utf-8')
+    # prune stale doc pages (records removed since last build)
+    expected = {f'{r["id"]}.html' for r in recs}
+    for old in (out / 'doc').glob('*.html'):
+        if old.name not in expected:
+            old.unlink()
     n_pages = len(list((out / 'doc').glob('*.html')))
     print(f'site built: {n_pages} doc pages + index + about -> {out}')
 
