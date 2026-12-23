@@ -52,8 +52,6 @@ FACET_LABELS = {
     'genre': '文种', 'issuer': '发文单位',
 }
 FACET_VALUE_LABELS = {
-    'source_group': {'vol': '四卷教育文献', 'hb': '教育文献法令汇编'},
-    'has_wenhao': {'yes': '有文号', 'no': '无文号'},
     'decade': {'unknown': '年代待核'},
 }
 
