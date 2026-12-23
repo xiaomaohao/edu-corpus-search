@@ -129,9 +129,9 @@ FOOT = '<footer>本站为 OCR 文本，繁体原件以简体呈现，引用请�
 
 INDEX_JS = '''
 <script src="./pagefind/pagefind-modular-ui.js"></script>
-<div class="intro"><span class="kicker">馆藏检索</span>
+<div class="intro">
 <h1>检索教育文献</h1>
-<p class="muted">按关键词找文件与段落，按主题、来源和年代缩小范围。不输入关键词也可按筛选浏览。</p>
+<p class="muted">按关键词找文件与段落，不输入关键词也可按筛选浏览。缩小范围支持：主题分类、发文单位、所属卷册、发文年代、公文文种。</p>
 <form class="query" id="qform">
   <label class="muted" for="q">关键词</label>
   <input id="q" type="search" placeholder="输入关键词检索" autocomplete="off">
