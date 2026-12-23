@@ -54,6 +54,7 @@ FACET_LABELS = {
 FACET_VALUE_LABELS = {
     'decade': {'unknown': '年代待核'},
 }
+TITLES = {}
 
 CSS = ''':root{color-scheme:light;--bg:#f4f2eb;--paper:#fffefa;--ink:#202923;--muted:#526057;--line:#cdd3c8;--accent:#245443;--soft:#e6ede3;--mark:#f3e5a7;--reading:19px;--leading:1.95;font:15px/1.6 'PingFang SC','Microsoft YaHei',sans-serif}
 body.dark{color-scheme:dark;--bg:#1d2520;--paper:#252f28;--ink:#f0f2e9;--muted:#b7c5b8;--line:#4c5c50;--accent:#a7d6bc;--soft:#32493c;--mark:#685820}
@@ -336,7 +337,15 @@ def doc_page(r, prev_id, next_id):
             + f'<p class="muted">{meta}</p>'
             + (f'<p class="muted">主题：{tag_html}</p>' if tag_html else '')
             + '<p class="muted">以下为 OCR 文本，繁体原件以简体呈现；引用请核对印本。</p>'
-            + f'<article class="doc-article">{"".join(paras)}</article>'
+            + (f'<article class="doc-article">{"".join(paras)}</article>'
+               if paras else
+               ('<div class="empty muted" style="border:1px solid var(--line);padding:14px;border-radius:6px">'
+                + ('本条目为目录著录条目，正文已收录于：<b>'
+                   + '；'.join(f'<a href="doc/{fid}.html">{escape(titles.get(fid, fid))}</a>' for fid in r.get('full_text_in') or [])
+                   + '</b>。请点击链接阅读全文。'
+                   if r.get('full_text_in') else
+                   '本条目暂无全文：原件正文在转录中缺失，已列入待补清单（源扫描件可回补）。')
+                + '</div>'))
             + f'<div class="cite-inline"><b>引用草稿</b><br>{cite}</div>'
             + f'<div style="display:flex;justify-content:space-between">{nav_l}{nav_r}</div></div>'
             + '<aside class="side" aria-label="出处与著录"><section><h2>出处与著录</h2><dl>'
@@ -375,6 +384,8 @@ def main():
     for r in recs:
         ids_by_unit.setdefault(r['unit'], []).append(r['id'])
 
+    TITLES.clear()
+    TITLES.update({r['id']: simp(r['title']['text'])[:40] for r in recs})
     for r in recs:
         unit_ids = ids_by_unit[r['unit']]
         pos = unit_ids.index(r['id'])
