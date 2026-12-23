@@ -48,12 +48,13 @@ UNIT_LABEL = {
     'hb_1963': '教育文献法令汇编1963',
 }
 FACET_LABELS = {
-    'theme': '主题', 'decade': '年代', 'source_group': '来源', 'source': '卷册',
+    'theme': '主题', 'decade': '年代', 'source': '卷册',
     'genre': '文种', 'has_wenhao': '文号',
 }
 FACET_VALUE_LABELS = {
     'source_group': {'vol': '四卷教育文献', 'hb': '教育文献法令汇编'},
     'has_wenhao': {'yes': '有文号', 'no': '无文号'},
+    'decade': {'unknown': '年代待核'},
 }
 
 CSS = ''':root{color-scheme:light;--bg:#f4f2eb;--paper:#fffefa;--ink:#202923;--muted:#526057;--line:#cdd3c8;--accent:#245443;--soft:#e6ede3;--mark:#f3e5a7;--reading:19px;--leading:1.95;font:15px/1.6 'PingFang SC','Microsoft YaHei',sans-serif}
@@ -160,7 +161,7 @@ const activeList=()=>Object.keys(fstate).flatMap(k=>Object.keys(fstate[k]).filte
 const activeFilters=()=>{const o={};for(const[k,vs]of Object.entries(fstate)){const ks=Object.keys(vs);if(ks.length)o[k]=ks;}return o;};
 function rerun(){inst.searchFilters=activeFilters();inst.triggerSearch(document.getElementById('q').value.trim());}
 inst.on('filters',f=>{const box=document.getElementById('facets');
-  const keys=['theme','source_group','source','decade','genre','has_wenhao'];
+  const keys=['theme','source','decade','genre','has_wenhao'];
   box.innerHTML=keys.map(k=>{const vals=Object.entries(f.available[k]||{});if(!vals.length)return '';
     return `<details ${k==='theme'||activeList().some(([kk])=>kk===k)?'open':''}><summary>${e(FACETS[k]||k)}</summary>`+
       vals.sort((a,b)=>b[1]-a[1]).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');
@@ -233,18 +234,25 @@ def unit_label(u):
 
 
 def fmt_date(iso):
-    if not iso or len(iso) < 7:
+    if not iso:
         return '日期待核'
-    y, m = iso[:4], iso[5:7]
-    d = iso[8:10] if len(iso) >= 10 else ''
-    return f'{y}年{int(m)}月' + (f'{int(d)}日' if d else '')
+    m = re.fullmatch(r'(\d{4})-(\d{4})', iso)
+    if m:
+        return f'{m.group(1)}–{m.group(2)}年'
+    if len(iso) >= 10:
+        return f'{iso[:4]}年{int(iso[5:7])}月{int(iso[8:10])}日'
+    if len(iso) >= 7:
+        return f'{iso[:4]}年{int(iso[5:7])}月'
+    if re.fullmatch(r'\d{4}', iso):
+        return f'{iso}年'
+    return '日期待核'
 
 
 def filter_divs(r, iso):
-    decade = iso[:3] + '0' if iso else 'unknown'
+    _year = int(iso[:4]) if iso[:4].isdigit() else None
+    decade = (iso[:3] + '0') if _year and 1949 <= _year <= 2008 else 'unknown'
     wh = 'yes' if r.get('wenhao') else 'no'
-    items = [('decade', decade), ('source_group', unit_group(r['unit'])),
-             ('source', r['unit']), ('has_wenhao', wh),
+    items = [('decade', decade), ('source', r['unit']), ('has_wenhao', wh),
              ('genre', simp(r.get('genre') or '未分类'))]
     items += [('theme', t['id']) for t in (r.get('themes') or {}).get('tags', [])]
     return ''.join(f'<div data-pagefind-filter="{k}:{escape(v)}"></div>' for k, v in items)
