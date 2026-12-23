@@ -160,9 +160,17 @@ const activeFilters=()=>{const o={};for(const[k,vs]of Object.entries(fstate)){co
 function rerun(){inst.searchFilters=activeFilters();inst.triggerSearch(document.getElementById('q').value.trim());}
 inst.on('filters',f=>{const box=document.getElementById('facets');
   const keys=['theme','issuer','source','decade','genre'];
+  const SRC_ORDER=['vol1_1949-1975','vol2_1976-1997','vol3_1998-2002','vol4_2003-2008','hb_1963','hb_1962','hb_1961','hb_1960','hb_1959','hb_1958','hb_1957','hb_1956','hb_1955','hb_1954','hb_1953','hb_1949-1952'];
+  const TIER1=['中共中央','国务院','政务院','全国人大常委会','全国人民代表大会常务委员会','中央军委','最高人民法院','最高人民检察院','中共中央办公厅','中央人民政府','中央书记处'];
+  const tier=v=>{const n=v;if(TIER1.includes(n)||n.startsWith('中共中央')||n.startsWith('中央人民政府'))return 0;
+    if(/(部|委员会|总署|总局|署|局|办公室|办公厅|行)$/.test(n)&&!/省|市|自治区|县/.test(n)&&!/^全国|^中华|^中国|^共青团/.test(n))return 1;return 2;};
+  const sortVals=(k,vals)=>{if(k==='decade')return vals.sort((a,b)=>(parseInt(b[0])||-1)-(parseInt(a[0])||-1));
+    if(k==='source'){const i=v=>{const x=SRC_ORDER.indexOf(v[0]);return x===-1?99:x;};return vals.sort((a,b)=>i(a)-i(b)||b[1]-a[1]);}
+    if(k==='issuer')return vals.sort((a,b)=>tier(a[0])-tier(b[0])||b[1]-a[1]);
+    return vals.sort((a,b)=>b[1]-a[1]);};
   box.innerHTML=keys.map(k=>{const vals=Object.entries(f.available[k]||{});if(!vals.length)return '';
     return `<details ${k==='theme'||activeList().some(([kk])=>kk===k)?'open':''}><summary>${e(FACETS[k]||k)}</summary>`+
-      vals.sort((a,b)=>b[1]-a[1]).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');
+      sortVals(k,vals).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');
   box.querySelectorAll('input[type=checkbox]').forEach(x=>x.onchange=()=>{const k=x.dataset.k,v=x.dataset.v;
     fstate[k]=fstate[k]||{};if(x.checked)fstate[k][v]=true;else delete fstate[k][v];rerun();});});
 function renderTags(){const box=document.getElementById('tags');
