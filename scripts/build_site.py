@@ -158,28 +158,29 @@ const vlab=(k,v)=>(VLAB[k]&&VLAB[k][v])||(k==='theme'?(THEME[v]||v):(k==='decade
 const activeList=()=>Object.keys(fstate).flatMap(k=>Object.keys(fstate[k]).filter(v=>fstate[k][v]).map(v=>[k,v]));
 const activeFilters=()=>{const o={};for(const[k,vs]of Object.entries(fstate)){const ks=Object.keys(vs);if(ks.length)o[k]=ks;}return o;};
 function rerun(){inst.searchFilters=activeFilters();inst.triggerSearch(document.getElementById('q').value.trim());}
-inst.on('filters',f=>{const box=document.getElementById('facets');
-  const keys=['theme','issuer','source','decade','genre'];
-  const SRC_ORDER=['vol1_1949-1975','vol2_1976-1997','vol3_1998-2002','vol4_2003-2008','hb_1963','hb_1962','hb_1961','hb_1960','hb_1959','hb_1958','hb_1957','hb_1956','hb_1955','hb_1954','hb_1953','hb_1949-1952'];
-  const TIER1=['中共中央','国务院','政务院','全国人大常委会','全国人民代表大会常务委员会','中央军委','最高人民法院','最高人民检察院','中共中央办公厅','中央人民政府','中央书记处'];
-  const tier=v=>{const n=v;if(TIER1.includes(n)||n.startsWith('中共中央')||n.startsWith('中央人民政府'))return 0;
-    if(/(部|委员会|总署|总局|署|局|办公室|办公厅|行)$/.test(n)&&!/省|市|自治区|县/.test(n)&&!/^全国|^中华|^中国|^共青团/.test(n))return 1;return 2;};
-  const sortVals=(k,vals)=>{if(k==='decade')return vals.sort((a,b)=>(parseInt(b[0])||-1)-(parseInt(a[0])||-1));
-    if(k==='source'){const i=v=>{const x=SRC_ORDER.indexOf(v[0]);return x===-1?99:x;};return vals.sort((a,b)=>i(a)-i(b)||b[1]-a[1]);}
-    if(k==='issuer')return vals.sort((a,b)=>tier(a[0])-tier(b[0])||b[1]-a[1]);
-    return vals.sort((a,b)=>b[1]-a[1]);};
-  box.innerHTML=keys.map(k=>{const vals=Object.entries(f.available[k]||{});if(!vals.length)return '';
+inst.on('filters',f=>{browseMode=false;renderFacetBox(f.available);});
+const keys=['theme','issuer','source','decade','genre'];
+const SRC_ORDER=['vol1_1949-1975','vol2_1976-1997','vol3_1998-2002','vol4_2003-2008','hb_1963','hb_1962','hb_1961','hb_1960','hb_1959','hb_1958','hb_1957','hb_1956','hb_1955','hb_1954','hb_1953','hb_1949-1952'];
+const TIER1=['中共中央','国务院','政务院','全国人大常委会','全国人民代表大会常务委员会','中央军委','最高人民法院','最高人民检察院','中共中央办公厅','中央人民政府','中央书记处'];
+const tier=v=>{const n=v;if(TIER1.includes(n)||n.startsWith('中共中央')||n.startsWith('中央人民政府'))return 0;
+  if(/(部|委员会|总署|总局|署|局|办公室|办公厅|行)$/.test(n)&&!/省|市|自治区|县/.test(n)&&!/^全国|^中华|^中国|^共青团/.test(n))return 1;return 2;};
+const sortVals=(k,vals)=>{if(k==='decade')return vals.sort((a,b)=>(parseInt(b[0])||-1)-(parseInt(a[0])||-1));
+  if(k==='source'){const i=v=>{const x=SRC_ORDER.indexOf(v[0]);return x===-1?99:x;};return vals.sort((a,b)=>i(a)-i(b)||b[1]-a[1]);}
+  if(k==='issuer')return vals.sort((a,b)=>tier(a[0])-tier(b[0])||b[1]-a[1]);
+  return vals.sort((a,b)=>b[1]-a[1]);};
+function renderFacetBox(available){const box=document.getElementById('facets');
+  box.innerHTML=keys.map(k=>{const vals=Object.entries(available[k]||{});if(!vals.length)return '';
     return `<details ${k==='theme'||activeList().some(([kk])=>kk===k)?'open':''}><summary>${e(FACETS[k]||k)}</summary>`+
-      sortVals(k,vals).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');
-  box.querySelectorAll('input[type=checkbox]').forEach(x=>x.onchange=()=>{const k=x.dataset.k,v=x.dataset.v;
-    fstate[k]=fstate[k]||{};if(x.checked)fstate[k][v]=true;else delete fstate[k][v];rerun();});});
+      sortVals(k,vals).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');}
+document.getElementById('facets').addEventListener('change',ev=>{const x=ev.target;if(!x.dataset.k)return;
+  fstate[x.dataset.k]=fstate[x.dataset.k]||{};if(x.checked)fstate[x.dataset.k][x.dataset.v]=true;else delete fstate[x.dataset.k][x.dataset.v];dispatch();});
 function renderTags(){const box=document.getElementById('tags');
   box.innerHTML=activeList().map(([k,v])=>`<button data-remove="${k}" data-value="${e(v)}">${e(vlab(k,v))} ×</button>`).join('')
    +(activeList().length?'<button data-remove="__all">清除筛选</button>':'');
   box.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{const k=b.dataset.remove;
     if(k==='__all'){Object.keys(fstate).forEach(x=>delete fstate[x]);}
     else{delete fstate[k][b.dataset.value];}
-    rerun();});}
+    dispatch();});}
 inst.on('results',res=>{lastResults=res;shown=10;renderTags();
   const box=document.getElementById('results');box.innerHTML='';
   if(!res.results.length){document.getElementById('count').textContent='0 条结果';
@@ -199,11 +200,30 @@ inst.on('results',res=>{lastResults=res;shown=10;renderTags();
   document.getElementById('more').hidden=shown>=res.results.length;
   document.getElementById('more').onclick=()=>{shown+=10;render();};});
 const input=document.getElementById('q');
-document.getElementById('qform').onsubmit=ev=>{ev.preventDefault();inst.triggerSearch(input.value.trim());};
-input.addEventListener('input',()=>{clearTimeout(window.__t);window.__t=setTimeout(()=>inst.triggerSearch(input.value.trim()),350);});
+let browseMode=false;let BROWSE=null;let browseItems=[];
+const getVals=(r,k)=>k==='theme'?r.th:(k==='issuer'?r.is:[r[k==='source'?'src':(k==='decade'?'dc':'gn')]]);
+function loadBrowse(){return BROWSE?Promise.resolve(BROWSE):fetch('data/browse.json').then(r=>r.json()).then(j=>{BROWSE=j;return BROWSE;});}
+async function dispatch(){const q=input.value.trim();if(q){browseMode=false;inst.searchFilters=activeFilters();inst.triggerSearch(q);return;}
+  browseMode=true;shown=50;await loadBrowse();
+  browseItems=BROWSE.filter(r=>{for(const[k,vs]of Object.entries(fstate)){if(!vs||!Object.keys(vs).length)continue;if(!getVals(r,k).some(x=>vs[x]))return false;}return true;});
+  const counts={};keys.forEach(k=>{const c={};browseItems.forEach(r=>getVals(r,k).forEach(v=>c[v]=(c[v]||0)+1));counts[k]=c;});
+  renderFacetBox(counts);renderTags();renderBrowseResults();}
+function renderBrowseResults(){shown=shown||50;const box=document.getElementById('results');box.innerHTML='';
+  document.getElementById('count').textContent=`共 ${browseItems.length.toLocaleString('zh-CN')} 条结果`;
+  if(!browseItems.length){document.getElementById('count').textContent='0 条结果';
+    box.innerHTML='<p class="empty muted">没有符合条件的结果。试试减少筛选项。</p>';document.getElementById('more').hidden=true;return;}
+  browseItems.slice(0,shown).forEach(r=>{const sec=document.createElement('section');sec.className='record';
+    sec.innerHTML=`<span class="kicker muted">${e(r.d)} · ${e(r.gn)}</span>
+      <a class="entry-title" href="doc/${e(r.i)}.html">${e(r.t)}</a>
+      <div class="meta muted">${e(r.u)}${r.is&&r.is.length?' · 发文单位：'+e(r.is.join('、')):''}</div>`;
+    box.appendChild(sec);});
+  document.getElementById('more').hidden=shown>=browseItems.length;
+  document.getElementById('more').onclick=()=>{shown+=50;renderBrowseResults();};}
+document.getElementById('qform').onsubmit=ev=>{ev.preventDefault();dispatch();};
+input.addEventListener('input',()=>{clearTimeout(window.__t);window.__t=setTimeout(dispatch,350);});
 const ft=document.getElementById('filter-toggle');
 ft.onclick=()=>{const f=document.querySelector('.facet');f.classList.toggle('open');ft.textContent=f.classList.contains('open')?'✕ 收起筛选':'☰ 筛选条件';};
-inst.triggerSearch('');
+dispatch();
 </script>
 '''
 
@@ -410,6 +430,24 @@ def main():
     for old in (out / 'doc').glob('*.html'):
         if old.name not in expected:
             old.unlink()
+    # browse index for empty-query browsing (date desc)
+    def _dec(r):
+        ds = (r.get('dates') or [{}])[0].get('value', '')
+        y = int(ds[:4]) if ds[:4].isdigit() else None
+        return (ds[:3] + '0') if y and 1949 <= y <= 2008 else 'unknown'
+    bitems = []
+    for r in sorted(recs, key=lambda r: ((r.get('dates') or [{}])[0].get('value', '') or ''),
+                    reverse=True):
+        ds = (r.get('dates') or [{}])[0].get('value', '')
+        bitems.append({'i': r['id'], 't': simp(r['title']['text'])[:80],
+                       'd': fmt_date(ds), 'u': unit_label(r['unit']),
+                       'gn': simp(r.get('genre') or ''),
+                       'is': [simp(x) for x in (r.get('issuers') or [])[:2]],
+                       'src': r['unit'], 'dc': _dec(r),
+                       'th': [t['id'] for t in (r.get('themes') or {}).get('tags', [])]})
+    (out / 'data').mkdir(exist_ok=True)
+    (out / 'data' / 'browse.json').write_text(
+        json.dumps(bitems, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     n_pages = len(list((out / 'doc').glob('*.html')))
     print(f'site built: {n_pages} doc pages + index + about -> {out}')
 
