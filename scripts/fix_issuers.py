@@ -55,7 +55,7 @@ def boost_from_title(title):
     t = simp(title)
     found = []
     boundary = len(t)
-    m = re.search(r'关于|发布|颁发|印发|批转|颁布|公布|下达|通知|指示|决定|意见', t)
+    m = re.search(r'关于|发布|颁发|印发|批转|颁布|公布|下达|通知|指示|决定|意见|对', t)
     if m:
         boundary = m.start()
     head = t[:boundary] if boundary > 0 else t
