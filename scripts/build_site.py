@@ -371,7 +371,6 @@ def doc_page(r, prev_id, next_id):
             + f'<h1>{escape(simp(title))}</h1>'
             + f'<p class="muted">{meta}</p>'
             + (f'<p class="muted">主题：{tag_html}</p>' if tag_html else '')
-            + '<p class="muted">以下为 OCR 文本，繁体原件以简体呈现；引用请核对印本。</p>'
             + (f'<article class="doc-article" data-pagefind-body>{"".join(paras)}</article>'
                if any(re.sub(r'<[^>]+>', '', p).strip() for p in paras) else
                ('<div class="empty muted" style="border:1px solid var(--line);padding:14px;border-radius:6px" data-pagefind-body>'
