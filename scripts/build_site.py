@@ -104,6 +104,7 @@ mark{background:var(--mark);color:inherit;padding:0 .1em}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 .45rem;margin:0 .3rem .3rem 0;background:var(--paper);font-size:.85rem}
 .topnav{margin-left:auto}.topnav a{margin-left:14px}
 #copycite{margin-top:.5rem}
+#pager button,#pager input{min-height:38px;margin:.15rem .25rem}#pager[hidden]{display:none}
 @media(max-width:720px){body{-webkit-text-size-adjust:100%}
 .record,.doc-article p,.side dd{overflow-wrap:anywhere}
 .query{grid-template-columns:1fr auto}.query label{display:none}
@@ -148,13 +149,20 @@ INDEX_JS = '''
   <div class="toolbar"><strong id="count">输入关键词或使用筛选开始浏览</strong></div>
   <div class="tags" id="tags"></div>
   <div id="results"><p class="empty muted">开始检索后此处显示结果。</p></div>
-  <div style="text-align:center;margin-top:1rem"><button id="more" hidden>加载更多结果</button></div>
+  <div id="pager" style="text-align:center;margin-top:1rem" hidden>
+    <button id="p-prev" type="button">‹ 上一页</button>
+    <span id="p-info" class="muted" style="margin:0 .6rem"></span>
+    <button id="p-next" type="button">下一页 ›</button>
+    <span class="muted" style="margin-left:1rem">跳至</span>
+    <input id="p-jump" type="number" min="1" style="width:4.5rem">
+    <button id="p-go" type="button">跳转</button>
+  </div>
 </section></div>
 <script>
 'use strict';
 const THEME=%THEME%, FACETS=%FACETS%, VLAB=%VLAB%, ULABEL=%ULABEL%;
 const inst=new PagefindModularUI.Instance({bundlePath:new URL('./pagefind/',document.baseURI).href});
-let shown=10,lastResults=null;
+const PAGE_SIZE=20;let page=1,lastResults=null;
 const fstate={};
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const vlab=(k,v)=>(VLAB[k]&&VLAB[k][v])||(k==='theme'?(THEME[v]||v):(k==='decade'?v+'年代':(k==='source'?(ULABEL[v]||v):v)));
@@ -176,21 +184,36 @@ function renderFacetBox(available){const box=document.getElementById('facets');
     return `<details ${k==='theme'||activeList().some(([kk])=>kk===k)?'open':''}><summary>${e(FACETS[k]||k)}</summary>`+
       sortVals(k,vals).map(([v,c])=>`<label><input type="checkbox" data-k="${k}" data-v="${e(v)}" ${fstate[k]&&fstate[k][v]?'checked':''}> ${e(vlab(k,v))} <small>(${c})</small></label>`).join('')+`</details>`;}).join('');}
 document.getElementById('facets').addEventListener('change',ev=>{const x=ev.target;if(!x.dataset.k)return;
-  fstate[x.dataset.k]=fstate[x.dataset.k]||{};if(x.checked)fstate[x.dataset.k][x.dataset.v]=true;else delete fstate[x.dataset.k][x.dataset.v];dispatch();});
+  fstate[x.dataset.k]=fstate[x.dataset.k]||{};if(x.checked)fstate[x.dataset.k][x.dataset.v]=true;else delete fstate[x.dataset.k][x.dataset.v];page=1;dispatch();});
 function renderTags(){const box=document.getElementById('tags');
   box.innerHTML=activeList().map(([k,v])=>`<button data-remove="${k}" data-value="${e(v)}">${e(vlab(k,v))} ×</button>`).join('')
    +(activeList().length?'<button data-remove="__all">清除筛选</button>':'');
   box.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{const k=b.dataset.remove;
     if(k==='__all'){Object.keys(fstate).forEach(x=>delete fstate[x]);}
     else{delete fstate[k][b.dataset.value];}
-    dispatch();});}
-inst.on('results',res=>{lastResults=res;shown=10;renderTags();renderResults();});
+    page=1;dispatch();});}
+let lastSig='';
+inst.on('results',res=>{lastResults=res;
+  const sig=(document.getElementById('q').value.trim())+'|'+JSON.stringify(activeFilters());
+  if(sig!==lastSig){page=1;lastSig=sig;}
+  renderTags();renderResults();});
+function renderPager(pages){const pg=document.getElementById('pager');pg.hidden=pages<=1;
+  document.getElementById('p-info').textContent=`第 ${page.toLocaleString('zh-CN')} / ${pages.toLocaleString('zh-CN')} 页`;
+  document.getElementById('p-prev').disabled=page<=1;
+  document.getElementById('p-next').disabled=page>=pages;
+  const j=document.getElementById('p-jump');j.value=page;j.max=pages;}
+function renderCurrent(){browseMode?renderBrowseResults():renderResults();}
+function gotoPage(p){page=Math.min(Math.max(1,p),99999);renderCurrent();
+  const r=document.getElementById('results');if(r)r.scrollIntoView({block:'start'});}
 function renderResults(){if(!lastResults)return;const box=document.getElementById('results');box.innerHTML='';
-  if(!lastResults.results.length){document.getElementById('count').textContent='0 条结果';
+  const total=lastResults.results.length;
+  if(!total){document.getElementById('count').textContent='0 条结果';
     box.innerHTML='<p class="empty muted">没有符合条件的结果。试试减少筛选项或换一个关键词。</p>';
-    document.getElementById('more').hidden=true;return;}
-  document.getElementById('count').textContent=`共 ${lastResults.results.length.toLocaleString('zh-CN')} 条结果`;
-  lastResults.results.slice(0,shown).forEach(r=>r.data().then(d=>{if(!box.isConnected)return;
+    document.getElementById('pager').hidden=true;return;}
+  const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  page=Math.min(Math.max(1,page),pages);
+  document.getElementById('count').textContent=`共 ${total.toLocaleString('zh-CN')} 条结果`;
+  lastResults.results.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE).forEach(r=>r.data().then(d=>{if(!box.isConnected)return;
     const sec=document.createElement('section');sec.className='record';
     const kicker=`${e(d.meta.date||'')} · ${e(d.meta.genre||'')}`;
     const rid=d.meta.record_id||'';
@@ -200,34 +223,36 @@ function renderResults(){if(!lastResults)return;const box=document.getElementByI
       <div class="meta muted">${e(d.meta.unit_label||'')}${d.meta.catalog_title?' · 目录题：'+e(d.meta.catalog_title):''}</div>
       <p class="snippet">${d.excerpt||''}</p>`;
     box.appendChild(sec);}));
-  document.getElementById('more').hidden=shown>=lastResults.results.length;
-  document.getElementById('more').onclick=()=>{shown+=10;renderResults();};}
+  renderPager(pages);}
 const input=document.getElementById('q');
 let browseMode=false;let BROWSE=null;let browseItems=[];
 const getVals=(r,k)=>k==='theme'?r.th:(k==='issuer'?r.is:[r[k==='source'?'src':(k==='decade'?'dc':'gn')]]);
 function loadBrowse(){return BROWSE?Promise.resolve(BROWSE):fetch('data/browse.json').then(r=>r.json()).then(j=>{BROWSE=j;return BROWSE;});}
 async function dispatch(){syncURL();const q=input.value.trim();if(q){browseMode=false;inst.searchFilters=activeFilters();inst.triggerSearch(q);return;}
-  browseMode=true;shown=50;await loadBrowse();
+  browseMode=true;await loadBrowse();
   browseItems=BROWSE.filter(r=>{for(const[k,vs]of Object.entries(fstate)){if(!vs||!Object.keys(vs).length)continue;if(!getVals(r,k).some(x=>vs[x]))return false;}return true;});
   const counts={};keys.forEach(k=>{const c={};browseItems.forEach(r=>getVals(r,k).forEach(v=>c[v]=(c[v]||0)+1));counts[k]=c;});
   renderFacetBox(counts);renderTags();renderBrowseResults();}
-function renderBrowseResults(){shown=shown||50;const box=document.getElementById('results');box.innerHTML='';
-  document.getElementById('count').textContent=`共 ${browseItems.length.toLocaleString('zh-CN')} 条结果`;
-  if(!browseItems.length){document.getElementById('count').textContent='0 条结果';
-    box.innerHTML='<p class="empty muted">没有符合条件的结果。试试减少筛选项。</p>';document.getElementById('more').hidden=true;return;}
-  browseItems.slice(0,shown).forEach(r=>{const sec=document.createElement('section');sec.className='record';
+function renderBrowseResults(){const box=document.getElementById('results');box.innerHTML='';
+  const total=browseItems.length;const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  page=Math.min(Math.max(1,page),pages);
+  document.getElementById('count').textContent=`共 ${total.toLocaleString('zh-CN')} 条结果`;
+  if(!total){document.getElementById('count').textContent='0 条结果';
+    box.innerHTML='<p class="empty muted">没有符合条件的结果。试试减少筛选项。</p>';document.getElementById('pager').hidden=true;return;}
+  browseItems.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE).forEach(r=>{const sec=document.createElement('section');sec.className='record';
     sec.innerHTML=`<span class="kicker muted">${e(r.d)} · ${e(r.gn)}</span>
       <a class="entry-title" href="doc/${e(r.i)}.html">${e(r.t)}</a>
       <div class="meta muted">${e(r.u)}${r.is&&r.is.length?' · 发文单位：'+e(r.is.join('、')):''}</div>`;
     box.appendChild(sec);});
-  document.getElementById('more').hidden=shown>=browseItems.length;
-  document.getElementById('more').onclick=()=>{shown+=50;renderBrowseResults();};}
-document.getElementById('qform').onsubmit=ev=>{ev.preventDefault();dispatch();};
+  renderPager(pages);}
+document.getElementById('qform').onsubmit=ev=>{ev.preventDefault();page=1;dispatch();};
 function syncURL(){const u=new URLSearchParams();const qv=input.value.trim();if(qv)u.set('q',qv);
   activeList().forEach(([k,v])=>u.append(k,v));
+  if(page>1)u.set('page',String(page));
   history.replaceState(null,'',u.toString()?'?'+u.toString():location.pathname);}
 (function(){const UP=new URLSearchParams(location.search);const q0=UP.get('q');
   if(q0)input.value=q0;
+  const p0=parseInt(UP.get('page')||'1',10);if(!isNaN(p0)&&p0>1)page=Math.min(p0,9999);
   keys.forEach(k=>UP.getAll(k).forEach(v=>{fstate[k]=fstate[k]||{};fstate[k][v]=true;}));})();
 document.getElementById('results').addEventListener('click',ev=>{
   const a=ev.target.closest('a.entry-title');if(!a)return;
@@ -235,7 +260,11 @@ document.getElementById('results').addEventListener('click',ev=>{
   sessionStorage.setItem('hb-idx-url',location.href);});
 window.addEventListener('pageshow',()=>{const y=sessionStorage.getItem('hb-scroll');
   if(y&&document.querySelector('#results .record')){window.scrollTo(0,Number(y));sessionStorage.removeItem('hb-scroll');}});
-input.addEventListener('input',()=>{clearTimeout(window.__t);window.__t=setTimeout(dispatch,350);});
+input.addEventListener('input',()=>{clearTimeout(window.__t);window.__t=setTimeout(()=>{page=1;dispatch();},350);});
+document.getElementById('p-prev').onclick=()=>{if(page>1)gotoPage(page-1);};
+document.getElementById('p-next').onclick=()=>{gotoPage(page+1);};
+document.getElementById('p-go').onclick=()=>{const v=parseInt(document.getElementById('p-jump').value,10);if(v>=1)gotoPage(v);};
+document.getElementById('p-jump').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();document.getElementById('p-go').click();}};
 const ft=document.getElementById('filter-toggle');
 ft.onclick=()=>{const f=document.querySelector('.facet');f.classList.toggle('open');ft.textContent=f.classList.contains('open')?'✕ 收起筛选':'☰ 筛选条件';};
 dispatch();
