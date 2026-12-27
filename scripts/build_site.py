@@ -102,6 +102,8 @@ mark{background:var(--mark);color:inherit;padding:0 .1em}
 .cite-inline{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;font-size:.9rem;margin:1.4rem 0}
 .empty{padding:2rem 0}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 .45rem;margin:0 .3rem .3rem 0;background:var(--paper);font-size:.85rem}
+.topnav{margin-left:auto}.topnav a{margin-left:14px}
+#copycite{margin-top:.5rem}
 @media(max-width:720px){body{-webkit-text-size-adjust:100%}
 .record,.doc-article p,.side dd{overflow-wrap:anywhere}
 .query{grid-template-columns:1fr auto}.query label{display:none}
@@ -123,16 +125,18 @@ HEAD = '''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><link rel="stylesheet" href="{root}assets/style.css"></head>
-<body><header><div class="mast"><a class="brand" href="{root}index.html">中国教育政策文献库</a>
-<span class="stamp">OCR 检索版</span></div></header><main class="shell">'''
+<body><header data-pagefind-ignore><div class="mast"><a class="brand" href="{root}index.html">中国教育政策文献库</a>
+<span class="stamp">OCR 检索版</span><nav class="topnav"><a href="{root}about.html">关于本站</a></nav></div></header><main class="shell">'''
 
-FOOT = '<footer>本站为 OCR 文本，繁体原件以简体呈现，引用请以纸质版或扫描件核对 · 供学术研究使用</footer></body></html>'
+FOOT = ('<footer data-pagefind-ignore>本站为 OCR 文本，繁体原件以简体呈现，引用请以纸质版或扫描件核对 · '
+        '供学术研究使用 · <a href="{{root}}about.html">关于本站</a></footer></body></html>')
 
 INDEX_JS = '''
 <script src="./pagefind/pagefind-modular-ui.js"></script>
 <div class="intro">
 <h1>检索教育文献</h1>
 <p class="muted">按关键词找文件与段落，不输入关键词也可按筛选浏览。缩小范围支持：主题分类、发文单位、所属卷册、发文年代、公文文种。</p>
+<p class="muted" id="site-stats">%STATS%</p>
 <form class="query" id="qform">
   <label class="muted" for="q">关键词</label>
   <input id="q" type="search" placeholder="输入关键词检索" autocomplete="off">
@@ -182,13 +186,13 @@ function renderTags(){const box=document.getElementById('tags');
     if(k==='__all'){Object.keys(fstate).forEach(x=>delete fstate[x]);}
     else{delete fstate[k][b.dataset.value];}
     dispatch();});}
-inst.on('results',res=>{lastResults=res;shown=10;renderTags();
-  const box=document.getElementById('results');box.innerHTML='';
-  if(!res.results.length){document.getElementById('count').textContent='0 条结果';
+inst.on('results',res=>{lastResults=res;shown=10;renderTags();renderResults();});
+function renderResults(){if(!lastResults)return;const box=document.getElementById('results');box.innerHTML='';
+  if(!lastResults.results.length){document.getElementById('count').textContent='0 条结果';
     box.innerHTML='<p class="empty muted">没有符合条件的结果。试试减少筛选项或换一个关键词。</p>';
     document.getElementById('more').hidden=true;return;}
-  document.getElementById('count').textContent=`共 ${res.results.length.toLocaleString('zh-CN')} 条结果`;
-  res.results.slice(0,shown).forEach(r=>r.data().then(d=>{if(!box.isConnected)return;
+  document.getElementById('count').textContent=`共 ${lastResults.results.length.toLocaleString('zh-CN')} 条结果`;
+  lastResults.results.slice(0,shown).forEach(r=>r.data().then(d=>{if(!box.isConnected)return;
     const sec=document.createElement('section');sec.className='record';
     const kicker=`${e(d.meta.date||'')} · ${e(d.meta.genre||'')}`;
     const rid=d.meta.record_id||'';
@@ -198,13 +202,13 @@ inst.on('results',res=>{lastResults=res;shown=10;renderTags();
       <div class="meta muted">${e(d.meta.unit_label||'')}${d.meta.catalog_title?' · 目录题：'+e(d.meta.catalog_title):''}</div>
       <p class="snippet">${d.excerpt||''}</p>`;
     box.appendChild(sec);}));
-  document.getElementById('more').hidden=shown>=res.results.length;
-  document.getElementById('more').onclick=()=>{shown+=10;render();};});
+  document.getElementById('more').hidden=shown>=lastResults.results.length;
+  document.getElementById('more').onclick=()=>{shown+=10;renderResults();};}
 const input=document.getElementById('q');
 let browseMode=false;let BROWSE=null;let browseItems=[];
 const getVals=(r,k)=>k==='theme'?r.th:(k==='issuer'?r.is:[r[k==='source'?'src':(k==='decade'?'dc':'gn')]]);
 function loadBrowse(){return BROWSE?Promise.resolve(BROWSE):fetch('data/browse.json').then(r=>r.json()).then(j=>{BROWSE=j;return BROWSE;});}
-async function dispatch(){const q=input.value.trim();if(q){browseMode=false;inst.searchFilters=activeFilters();inst.triggerSearch(q);return;}
+async function dispatch(){syncURL();const q=input.value.trim();if(q){browseMode=false;inst.searchFilters=activeFilters();inst.triggerSearch(q);return;}
   browseMode=true;shown=50;await loadBrowse();
   browseItems=BROWSE.filter(r=>{for(const[k,vs]of Object.entries(fstate)){if(!vs||!Object.keys(vs).length)continue;if(!getVals(r,k).some(x=>vs[x]))return false;}return true;});
   const counts={};keys.forEach(k=>{const c={};browseItems.forEach(r=>getVals(r,k).forEach(v=>c[v]=(c[v]||0)+1));counts[k]=c;});
@@ -221,6 +225,18 @@ function renderBrowseResults(){shown=shown||50;const box=document.getElementById
   document.getElementById('more').hidden=shown>=browseItems.length;
   document.getElementById('more').onclick=()=>{shown+=50;renderBrowseResults();};}
 document.getElementById('qform').onsubmit=ev=>{ev.preventDefault();dispatch();};
+function syncURL(){const u=new URLSearchParams();const qv=input.value.trim();if(qv)u.set('q',qv);
+  activeList().forEach(([k,v])=>u.append(k,v));
+  history.replaceState(null,'',u.toString()?'?'+u.toString():location.pathname);}
+(function(){const UP=new URLSearchParams(location.search);const q0=UP.get('q');
+  if(q0)input.value=q0;
+  keys.forEach(k=>UP.getAll(k).forEach(v=>{fstate[k]=fstate[k]||{};fstate[k][v]=true;}));})();
+document.getElementById('results').addEventListener('click',ev=>{
+  const a=ev.target.closest('a.entry-title');if(!a)return;
+  sessionStorage.setItem('hb-scroll',String(scrollY));
+  sessionStorage.setItem('hb-idx-url',location.href);});
+window.addEventListener('pageshow',()=>{const y=sessionStorage.getItem('hb-scroll');
+  if(y&&document.querySelector('#results .record')){window.scrollTo(0,Number(y));sessionStorage.removeItem('hb-scroll');}});
 input.addEventListener('input',()=>{clearTimeout(window.__t);window.__t=setTimeout(dispatch,350);});
 const ft=document.getElementById('filter-toggle');
 ft.onclick=()=>{const f=document.querySelector('.facet');f.classList.toggle('open');ft.textContent=f.classList.contains('open')?'✕ 收起筛选':'☰ 筛选条件';};
@@ -244,6 +260,14 @@ setting('leading','leading',['1.95','2.3','1.65'],'--leading','行距');
 const themeBtn=document.getElementById('theme');
 const applyTheme=on=>{document.body.classList.toggle('dark',on);themeBtn.textContent=on?'日间':'夜间';themeBtn.setAttribute('aria-pressed',String(on))};
 applyTheme(get('dark','0')==='1');themeBtn.onclick=()=>{const on=!document.body.classList.contains('dark');pref('dark',on?'1':'0');applyTheme(on)};
+const cb=document.getElementById('copycite');
+if(cb)cb.onclick=async()=>{const st=document.getElementById('copied');
+  try{await navigator.clipboard.writeText(cb.dataset.cite);st.textContent='已复制';}
+  catch(e){st.textContent='复制失败，请手动选中文字';}
+  setTimeout(()=>{st.textContent='';},2500);};
+const back=document.querySelector('.reader-top a');
+if(back){const u=sessionStorage.getItem('hb-idx-url');
+  if(u){back.addEventListener('click',ev=>{ev.preventDefault();location.href=u;});}}
 </script>'''
 
 
@@ -319,16 +343,21 @@ def doc_page(r, prev_id, next_id):
         page_note = f'<dt>印本页码</dt><dd>{pp}（重 OCR 分册）</dd>'
 
     cite = (f'《{escape(simp(title))}》（{escape(fmt_date(iso))}），载{escape(unit_label(r["unit"]))}。'
-            f'中国教育政策文献库（OCR 版）：../doc/{r["id"]}.html')
+            f'中国教育政策文献库（OCR 版）：'
+            f'https://xiaomaohao.github.io/edu-corpus-search/doc/{r["id"]}.html')
 
     nav_l = f'<a href="{prev_id}.html">← 上一件</a>' if prev_id else '<span></span>'
     nav_r = f'<a href="{next_id}.html">下一件 →</a>' if next_id else '<span></span>'
 
     filters = filter_divs(r, iso)
-    meta_attr = (f'<div data-pagefind-meta="record_id:{r["id"]}" '
-                 f'data-pagefind-meta="unit_label:{escape(unit_label(r["unit"]))}" '
-                 f'data-pagefind-meta="genre:{escape(simp(r.get("genre") or ""))}" '
-                 f'data-pagefind-meta="date:{escape(iso or "unknown")}"></div>')
+    meta_items = [('record_id', r['id']),
+                  ('unit_label', unit_label(r['unit'])),
+                  ('genre', simp(r.get('genre') or '')),
+                  ('date', iso or 'unknown'),
+                  ('catalog_title', simp((r.get('catalog') or {}).get('title') or ''))]
+    meta_attr = ''.join(
+        f'<div data-pagefind-meta="{k}:{escape(v)}"></div>'
+        for k, v in meta_items)
     return (HEAD.format(title=escape(simp(title)[:60]) + ' · 中国教育政策文献库', root='../')
             + READER_JS
             + f'{filters}{meta_attr}<div class="read-grid">'
@@ -337,16 +366,18 @@ def doc_page(r, prev_id, next_id):
             + f'<p class="muted">{meta}</p>'
             + (f'<p class="muted">主题：{tag_html}</p>' if tag_html else '')
             + '<p class="muted">以下为 OCR 文本，繁体原件以简体呈现；引用请核对印本。</p>'
-            + (f'<article class="doc-article">{"".join(paras)}</article>'
+            + (f'<article class="doc-article" data-pagefind-body>{"".join(paras)}</article>'
                if any(re.sub(r'<[^>]+>', '', p).strip() for p in paras) else
-               ('<div class="empty muted" style="border:1px solid var(--line);padding:14px;border-radius:6px">'
+               ('<div class="empty muted" style="border:1px solid var(--line);padding:14px;border-radius:6px" data-pagefind-body>'
                 + ('本条目为目录著录条目，正文已收录于：<b>'
-                   + '；'.join(f'<a href="doc/{fid}.html">{escape(TITLES.get(fid, fid))}</a>' for fid in r.get('full_text_in') or [])
+                   + '；'.join(f'<a href="{fid}.html">{escape(TITLES.get(fid, fid))}</a>' for fid in r.get('full_text_in') or [])
                    + '</b>。请点击链接阅读全文。'
                    if r.get('full_text_in') else
                    '本条目暂无全文：原件正文在转录中缺失，已列入待补清单（源扫描件可回补）。')
                 + '</div>'))
-            + f'<div class="cite-inline"><b>引用草稿</b><br>{cite}</div>'
+            + f'<div class="cite-inline"><b>引用草稿</b><br>{cite}<br>'
+              f'<button id="copycite" type="button" data-cite="{escape(cite)}">复制引用</button>'
+              f'<span id="copied" role="status" class="muted"></span></div>'
             + f'<div style="display:flex;justify-content:space-between">{nav_l}{nav_r}</div></div>'
             + '<aside class="side" aria-label="出处与著录"><section><h2>出处与著录</h2><dl>'
             + f'<dt>来源</dt><dd>{escape(unit_label(r["unit"]))}</dd>'
@@ -359,7 +390,7 @@ def doc_page(r, prev_id, next_id):
                if r.get('issuers') else '')
             + (f'<dt>文号</dt><dd>{escape(simp(r["wenhao"][0]["raw"]))}</dd>' if r.get('wenhao') else '')
             + (f'<dt>署名</dt><dd>{escape(simp(r["speaker"]))}</dd>' if r.get('speaker') else '')
-            + '</dl></section></aside></div>' + FOOT)
+            + '</dl></section></aside></div>' + FOOT.format(root='../'))
 
 
 def main():
@@ -402,9 +433,10 @@ def main():
     js_vlab = json.dumps(FACET_VALUE_LABELS, ensure_ascii=False)
     js_ulabel = json.dumps(UNIT_LABEL, ensure_ascii=False)
     index_js = (INDEX_JS.replace('%THEME%', js_theme).replace('%FACETS%', js_facets)
-                .replace('%VLAB%', js_vlab).replace('%ULABEL%', js_ulabel))
+                .replace('%VLAB%', js_vlab).replace('%ULABEL%', js_ulabel)
+                .replace('%STATS%', stats))
     index_html = (HEAD.format(title='中国教育政策文献库 · 检索', root='./')
-                  + index_js + FOOT)
+                  + index_js + FOOT.format(root='./'))
     (out / 'index.html').write_text(index_html, encoding='utf-8')
 
     n_all = len(recs)
@@ -436,7 +468,7 @@ def main():
              '记录（纯日期行、页码行、单位行）已并入邻件或移除，全程留有可复查清单。</p>'
              + '<p>OCR 原文可能存在误识，引用时请以印本页码核对原件。'
              '本站内容为政府公文与公开出版物之 OCR 副本，供学术研究使用。</p></div>'
-             + FOOT)
+             + FOOT.format(root='./'))
     (out / 'about.html').write_text(about, encoding='utf-8')
     # prune stale doc pages (records removed since last build)
     expected = {f'{r["id"]}.html' for r in recs}
