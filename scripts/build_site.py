@@ -336,11 +336,19 @@ def doc_page(r, prev_id, next_id):
             paras.append(f'<p id="p{i + 1}">{escape(txt)}</p>')
 
     cat = r.get('book_category')
-    pages = r.get('pages') or []
     page_note = ''
-    if pages:
-        pp = pages[0] if len(pages) == 1 else f'{pages[0]}–{pages[-1]}'
-        page_note = f'<dt>印本页码</dt><dd>{pp}（重 OCR 分册）</dd>'
+    if r['unit'].startswith('hb_'):
+        pp2 = r.get('printed_pages')
+        if pp2:
+            ppv = pp2[0] if len(pp2) == 1 else f'{pp2[0]}–{pp2[-1]}'
+            page_note = f'<dt>印本页码</dt><dd>{ppv}（据正文页标记）</dd>'
+        else:
+            page_note = '<dt>印本页码</dt><dd>待核</dd>'
+    else:
+        pages = r.get('pages') or []
+        if pages:
+            pp = pages[0] if len(pages) == 1 else f'{pages[0]}–{pages[-1]}'
+            page_note = f'<dt>印本页码</dt><dd>{pp}</dd>'
 
     cite = (f'《{escape(simp(title))}》（{escape(fmt_date(iso))}），载{escape(unit_label(r["unit"]))}。'
             f'中国教育政策文献库（OCR 版）：'
