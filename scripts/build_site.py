@@ -322,6 +322,10 @@ def doc_page(r, prev_id, next_id):
         meta_bits.append('文号 ' + escape(simp(r['wenhao'][0]['raw'])))
     if r.get('speaker'):
         meta_bits.append('署名 ' + escape(simp(r['speaker'])))
+    if r['unit'].startswith('hb_') and r.get('printed_pages'):
+        pp2 = r['printed_pages']
+        ppv = str(pp2[0]) if len(pp2) == 1 else f'{pp2[0]}–{pp2[-1]}'
+        meta_bits.append('印本页码 ' + ppv)
     meta = ' · '.join(meta_bits)
 
     paras = []
@@ -332,21 +336,6 @@ def doc_page(r, prev_id, next_id):
             paras.append(f'<p class="folio" id="p{i + 1}">— 原文第 {folio.group(1)} 页 —</p>')
         else:
             paras.append(f'<p id="p{i + 1}">{escape(txt)}</p>')
-
-    cat = r.get('book_category')
-    page_note = ''
-    if r['unit'].startswith('hb_'):
-        pp2 = r.get('printed_pages')
-        if pp2:
-            ppv = pp2[0] if len(pp2) == 1 else f'{pp2[0]}–{pp2[-1]}'
-            page_note = f'<dt>印本页码</dt><dd>{ppv}（据正文页标记）</dd>'
-        else:
-            page_note = '<dt>印本页码</dt><dd>待核</dd>'
-    else:
-        pages = r.get('pages') or []
-        if pages:
-            pp = pages[0] if len(pages) == 1 else f'{pages[0]}–{pages[-1]}'
-            page_note = f'<dt>印本页码</dt><dd>{pp}</dd>'
 
     cite = (f'《{escape(simp(title))}》（{escape(fmt_date(iso))}），载{escape(unit_label(r["unit"]))}。'
             f'中国教育政策文献库（OCR 版）：'
@@ -366,7 +355,7 @@ def doc_page(r, prev_id, next_id):
         for k, v in meta_items)
     return (HEAD.format(title=escape(simp(title)[:60]) + ' · 中国教育政策文献库', root='../')
             + READER_JS
-            + f'{filters}{meta_attr}<div class="read-grid">'
+            + f'{filters}{meta_attr}<div>'
             + '<div class="reading"><span class="kicker">文献阅读 / OCR 文本</span>'
             + f'<h1>{escape(simp(title))}</h1>'
             + f'<p class="muted">{meta}</p>'
@@ -384,18 +373,7 @@ def doc_page(r, prev_id, next_id):
               f'<button id="copycite" type="button" data-cite="{escape(cite)}">复制引用</button>'
               f'<span id="copied" role="status" class="muted"></span></div>'
             + f'<div style="display:flex;justify-content:space-between">{nav_l}{nav_r}</div></div>'
-            + '<aside class="side" aria-label="出处与著录"><section><h2>出处与著录</h2><dl>'
-            + f'<dt>来源</dt><dd>{escape(unit_label(r["unit"]))}</dd>'
-            + f'<dt>日期</dt><dd>{escape(fmt_date(iso))}</dd>'
-            + page_note
-            + (f'<dt>目录题</dt><dd>{escape(simp((r.get("catalog") or {}).get("title") or ""))}</dd>'
-               if (r.get('catalog') or {}).get('title') else '')
-            + (f'<dt>原书分类</dt><dd>{escape(simp(cat))}</dd>' if cat else '')
-            + (f'<dt>发文单位</dt><dd>{escape("、".join(simp(x) for x in (r.get("issuers") or [])[:3]))}</dd>'
-               if r.get('issuers') else '')
-            + (f'<dt>文号</dt><dd>{escape(simp(r["wenhao"][0]["raw"]))}</dd>' if r.get('wenhao') else '')
-            + (f'<dt>署名</dt><dd>{escape(simp(r["speaker"]))}</dd>' if r.get('speaker') else '')
-            + '</dl></section></aside></div>' + FOOT.format(root='../'))
++ FOOT.format(root='../'))
 
 
 def main():
