@@ -135,8 +135,6 @@ INDEX_JS = '''
 <script src="./pagefind/pagefind-modular-ui.js"></script>
 <div class="intro">
 <h1>检索教育文献</h1>
-<p class="muted">按关键词找文件与段落，不输入关键词也可按筛选浏览。缩小范围支持：主题分类、发文单位、所属卷册、发文年代、公文文种。</p>
-<p class="muted" id="site-stats">%STATS%</p>
 <form class="query" id="qform">
   <label class="muted" for="q">关键词</label>
   <input id="q" type="search" placeholder="输入关键词检索" autocomplete="off">
@@ -441,8 +439,7 @@ def main():
     js_vlab = json.dumps(FACET_VALUE_LABELS, ensure_ascii=False)
     js_ulabel = json.dumps(UNIT_LABEL, ensure_ascii=False)
     index_js = (INDEX_JS.replace('%THEME%', js_theme).replace('%FACETS%', js_facets)
-                .replace('%VLAB%', js_vlab).replace('%ULABEL%', js_ulabel)
-                .replace('%STATS%', stats))
+                .replace('%VLAB%', js_vlab).replace('%ULABEL%', js_ulabel))
     index_html = (HEAD.format(title='中国教育政策文献库 · 检索', root='./')
                   + index_js + FOOT.format(root='./'))
     (out / 'index.html').write_text(index_html, encoding='utf-8')
@@ -454,6 +451,9 @@ def main():
     wh = sum(1 for r in recs if r.get('wenhao'))
     about = (HEAD.format(title='关于本站 · 中国教育政策文献库', root='./')
              + '<h1>关于本站</h1><div class="doc-article">'
+             + f'<p class="muted">{stats} 检索支持按关键词找文件与段落；'
+               '不输入关键词也可按筛选浏览，缩小范围五栏：主题分类、发文单位、'
+               '所属卷册、发文年代、公文文种。</p>'
              + '<p>本检索库收录《中华人民共和国重要教育文献》（1949–2008，四卷）与'
              '《教育文献法令汇编》（1949–1963，十二分册）的 OCR 文本，按“件”切分，'
              f'现存 <strong>{n_all:,} 件</strong>。每件著录：标题（含目录题对齐与修复）、'
