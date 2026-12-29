@@ -124,6 +124,8 @@ footer{color:var(--muted);text-align:center;font-size:.85rem;padding:1.5rem;bord
 
 HEAD = '''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YHDF5W0N5T"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','G-YHDF5W0N5T');</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><link rel="stylesheet" href="{root}assets/style.css"></head>
 <body><header data-pagefind-ignore><div class="mast"><a class="brand" href="{root}index.html">中国教育政策文献库</a>
