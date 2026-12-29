@@ -130,7 +130,75 @@ HEAD = '''<!doctype html>
 <span class="stamp">OCR 检索版</span><nav class="topnav"><a href="{root}about.html">关于本站</a></nav></div></header><main class="shell">'''
 
 FOOT = ('<footer data-pagefind-ignore>本站为 OCR 文本，繁体原件以简体呈现，引用请以纸质版或扫描件核对 · '
-        '供学术研究使用 · <a href="{{root}}about.html">关于本站</a></footer></body></html>')
+        '供学术研究使用 · <a href="{{root}}about.html">关于本站</a> · <button class="fb-open" type="button">意见反馈</button></footer></body></html>')
+
+FB_MAIL = 'mouse107.5@gmail.com'
+FB_FORMSPREE = ''  # 若注册 formspree.io,填入 https://formspree.io/f/XXXX 即站内直发
+
+FB = (
+    '<style data-pagefind-ignore>'
+    '.fb-open{background:none;border:none;padding:0;color:inherit;'
+    'font:inherit;cursor:pointer;text-decoration:underline}'
+    '#fb-dialog{border:1px solid #ccc;border-radius:8px;max-width:480px;'
+    'width:92%;padding:18px;font:inherit}'
+    '#fb-dialog::backdrop{background:rgba(0,0,0,.35)}'
+    '#fb-dialog h2{margin:0 0 10px;font-size:1.05rem}'
+    '#fb-dialog label{display:block;margin:10px 0 4px;font-size:.9rem}'
+    '#fb-dialog textarea,#fb-dialog input,#fb-dialog select{width:100%;'
+    'box-sizing:border-box;font:inherit;padding:6px;border:1px solid #bbb;'
+    'border-radius:4px}'
+    '#fb-dialog .fb-row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}'
+    '#fb-dialog .muted{color:#777;font-size:.82rem;margin-top:8px}'
+    '</style>'
+    '<dialog id="fb-dialog" data-pagefind-ignore>'
+    '<h2>意见反馈</h2>'
+    '<label for="fb-type">问题类型</label>'
+    '<select id="fb-type">'
+    '<option>检索结果（找不到/排序/筛选）</option>'
+    '<option>正文文字（OCR 误识/缺文）</option>'
+    '<option>著录信息（标题/日期/单位/文号）</option>'
+    '<option>页面显示</option>'
+    '<option>其他建议</option>'
+    '</select>'
+    '<label for="fb-msg">问题描述</label>'
+    '<textarea id="fb-msg" rows="5" placeholder="请描述遇到的问题，可附检索词或文件标题"></textarea>'
+    '<label for="fb-contact">联系方式（选填，方便回复）</label>'
+    '<input id="fb-contact" placeholder="邮箱或其他">'
+    '<div class="fb-row">'
+    '<button id="fb-cancel" type="button">取消</button>'
+    '<button id="fb-send" type="button" class="primary">发送反馈</button>'
+    '</div>'
+    '<p class="muted">发送将打开你的邮件客户端并预填页面信息；'
+    '也可直接发邮件到 ' + FB_MAIL + '。</p>'
+    '</dialog>'
+    '<script data-pagefind-ignore>'
+    '(function(){'
+    "var d=document.getElementById('fb-dialog');if(!d)return;"
+    "document.querySelectorAll('.fb-open').forEach(function(b){"
+    "b.addEventListener('click',function(){try{d.showModal()}catch(e){}});});"
+    "document.getElementById('fb-cancel').addEventListener('click',function(){d.close()});"
+    "document.getElementById('fb-send').addEventListener('click',function(){"
+    "var type=document.getElementById('fb-type').value;"
+    "var msg=document.getElementById('fb-msg').value.trim();"
+    "if(!msg){document.getElementById('fb-msg').focus();return;}"
+    "var contact=document.getElementById('fb-contact').value.trim();"
+    "var m=location.pathname.match(/doc\\/([a-z0-9-]+)\\.html/);"
+    "var rid=m?m[1]:'(首页/关于页)';"
+    "var body=msg+'\\n\\n——\\n页面：'+location.href+'\\n记录：'+rid"
+    "+(contact?'\\n联系方式：'+contact:'');"
+    "var href='mailto:' + FB_MAIL + '?subject='+encodeURIComponent('[教育文献库反馈] '+type)"
+    "+'&body='+encodeURIComponent(body);"
+    "location.href=href;d.close();});"
+    '})();'
+    '</script>'
+)
+
+
+def foot_html(root):
+    return FOOT.format(root=root).replace(
+        '</footer></body></html>',
+        '</footer>' + FB + '</body></html>')
+
 
 INDEX_JS = '''
 <script src="./pagefind/pagefind-modular-ui.js"></script>
@@ -402,7 +470,7 @@ def doc_page(r, prev_id, next_id):
               f'<button id="copycite" type="button" data-cite="{escape(cite)}">复制引用</button>'
               f'<span id="copied" role="status" class="muted"></span></div>'
             + f'<div style="display:flex;justify-content:space-between">{nav_l}{nav_r}</div></div>'
-+ FOOT.format(root='../'))
++ foot_html('../'))
 
 
 def main():
@@ -449,7 +517,7 @@ def main():
     index_js = (INDEX_JS.replace('%THEME%', js_theme).replace('%FACETS%', js_facets)
                 .replace('%VLAB%', js_vlab).replace('%ULABEL%', js_ulabel))
     index_html = (HEAD.format(title='中国教育政策文献库 · 检索', root='./')
-                  + index_js + FOOT.format(root='./'))
+                  + index_js + foot_html('./'))
     (out / 'index.html').write_text(index_html, encoding='utf-8')
 
     n_all = len(recs)
@@ -459,42 +527,32 @@ def main():
     wh = sum(1 for r in recs if r.get('wenhao'))
     about = (HEAD.format(title='关于本站 · 中国教育政策文献库', root='./')
              + '<h1>关于本站</h1><div class="doc-article">'
-             # 一、总览
-             + f'<p>{stats} 文献检索支持按关键词找文件与段落，也可不输入关键词、'
+             + f'<p>{stats} 检索支持按关键词找文件与段落，也可不输入关键词、'
                '按五栏筛选浏览：主题分类、发文单位、所属卷册、发文年代、公文文种。</p>'
-             # 二、收录范围
-             + '<h2>收录范围</h2>'
              + '<p>本库收录两套文献的 OCR 文本，均按“件”切分：'
                '《中华人民共和国重要教育文献》（1949–2008，四卷）与'
                '《教育文献法令汇编》（1949–1963，十二分册），'
-               f'合计 <strong>{n_all:,} 件</strong>。</p>'
-             # 三、每件著录
-             + '<h2>每件著录</h2>'
-             + '<p>标题（与目录题对齐校核）、日期、发文单位、文种、文号、'
+               f'合计 <strong>{n_all:,} 件</strong>。'
+               '每件著录标题（与目录题对齐校核）、日期、发文单位、文种、文号、'
                '原书分类、印本页码与 26 类主题标签。</p>'
-             # 四、数据覆盖（构建时实算）
-             + '<h2>数据覆盖（构建时实算）</h2>'
-             + f'<p>主题 {themed:,}／{n_all:,}（{themed / n_all:.1%}）；'
-               f'日期 {dated:,}／{n_all:,}（{dated / n_all:.1%}，'
-               '无法确证者标“日期待核”）；'
+             + f'<p>著录覆盖（构建时实算）：主题 {themed:,}／{n_all:,}'
+               f'（{themed / n_all:.1%}）；日期 {dated:,}／{n_all:,}'
+               f'（{dated / n_all:.1%}，无法确证者标“日期待核”）；'
                f'发文单位 {issued:,}／{n_all:,}（{issued / n_all:.1%}，'
                f'经同义归并为 {n_issuers:,} 个规范值，缺失者归“其他”）；'
                f'文号 {wh:,}／{n_all:,}（{wh / n_all:.1%}）；'
                f'文种 {n_genres} 个、全量覆盖。</p>'
-             # 五、数据质量
-             + '<h2>数据质量</h2>'
              + '<p>全部正文取自全卷重 OCR 语料：缺失发文年份按目录与分册回填，'
                'OCR 误读年份按分册年份订正；汇编 12 分册目录底账已与正文逐条核对，'
-               '缺文经溯源补齐；跨件边界残留（页眉复现、邻件残行、页码行、表格残行）'
-               '已作全量清理；无法转录的表格页在 DOCX 中嵌原页图并加注记。</p>'
-             # 六、重复条目说明
-             + (f'<p>另有 {stubs} 件为重复著录条目，其正文已收录于同一文本的'
-                '另一条目，条目页提供跳转链接。</p>' if stubs else '')
-             # 七、使用须知
-             + '<h2>使用须知</h2>'
+               '缺文经溯源补齐；跨件边界残留（页眉复现、邻件残行、页码行、'
+               '表格残行）已作全量清理；无法转录的表格页在 DOCX 中嵌原页图并加注记。'
+               + (f'另有 {stubs} 件为重复著录条目，其正文已收录于同一文本的另一条目，'
+                  '条目页提供跳转链接。' if stubs else '') + '</p>'
              + '<p>OCR 文本可能存在误识，引用时请以印本页码核对原件。'
-               '本站内容为政府公文与公开出版物之 OCR 副本，供学术研究使用。</p></div>'
-             + FOOT.format(root='./'))
+               '使用中遇到检索、正文或著录方面的问题，欢迎通过页脚'
+               '“意见反馈”告知。本站内容为政府公文与公开出版物之 OCR 副本，'
+               '供学术研究使用。</p></div>'
+             + foot_html('./'))
     (out / 'about.html').write_text(about, encoding='utf-8')
     # prune stale doc pages (records removed since last build)
     expected = {f'{r["id"]}.html' for r in recs}
