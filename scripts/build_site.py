@@ -122,12 +122,22 @@ mark{background:var(--mark);color:inherit;padding:0 .1em}
 footer{color:var(--muted);text-align:center;font-size:.85rem;padding:1.5rem;border-top:1px solid var(--line);margin-top:2rem}
 '''
 
+SITE_URL = 'https://xiaomaohao.github.io/edu-corpus-search/'
+
 HEAD = '''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-YHDF5W0N5T"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','G-YHDF5W0N5T');</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title}</title><link rel="stylesheet" href="{root}assets/style.css"></head>
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<link rel="canonical" href="{ogurl}">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:url" content="{ogurl}">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='88'%3E📜%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="{root}assets/style.css"></head>
 <body><header data-pagefind-ignore><div class="mast"><a class="brand" href="{root}index.html">中国教育政策文献库</a>
 <span class="stamp">OCR 检索版</span><nav class="topnav"><a href="{root}about.html">关于本站</a></nav></div></header><main class="shell">'''
 
@@ -216,7 +226,7 @@ INDEX_JS = '''
 <div class="layout">
 <aside class="facet" aria-label="筛选条件"><div class="kicker">缩小范围</div><div id="facets"></div></aside>
 <section aria-label="检索结果">
-  <div class="toolbar"><strong id="count">输入关键词或使用筛选开始浏览</strong></div>
+  <div class="toolbar"><strong id="count">输入关键词或使用筛选开始浏览</strong><select id="sortsel" aria-label="排序方式"><option value="rel">按相关度</option><option value="new">日期 新→旧</option><option value="old">日期 旧→新</option></select></div>
   <div class="tags" id="tags"></div>
   <div id="results"><p class="empty muted">开始检索后此处显示结果。</p></div>
   <div id="pager" style="text-align:center;margin-top:1rem" hidden>
@@ -262,6 +272,15 @@ function renderTags(){const box=document.getElementById('tags');
     if(k==='__all'){Object.keys(fstate).forEach(x=>delete fstate[x]);}
     else{delete fstate[k][b.dataset.value];}
     page=1;dispatch();});}
+let sortMode='rel';const dateCache=new Map();
+document.getElementById('sortsel').addEventListener('change',async ev=>{
+  sortMode=ev.target.value;
+  if(sortMode!=='rel'&&lastResults&&lastResults.results.length<=2000){
+    document.getElementById('count').textContent='按日期整理中…';
+    await Promise.all(lastResults.results.map((r,i)=>{if(dateCache.has(i))return 0;
+      return r.data().then(d=>{dateCache.set(i,d.meta.date||'')})
+        .catch(()=>{dateCache.set(i,'')});}));}
+  renderCurrent();});
 let lastSig='';
 inst.on('results',res=>{lastResults=res;
   const sig=(document.getElementById('q').value.trim())+'|'+JSON.stringify(activeFilters());
@@ -282,12 +301,20 @@ function renderResults(){if(!lastResults)return;const box=document.getElementByI
     document.getElementById('pager').hidden=true;return;}
   const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
   page=Math.min(Math.max(1,page),pages);
-  document.getElementById('count').textContent=`共 ${total.toLocaleString('zh-CN')} 条结果`;
-  lastResults.results.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE).forEach(r=>r.data().then(d=>{if(!box.isConnected)return;
+  let view=lastResults.results.map((r,i)=>[i,r]);
+  let countText=`共 ${total.toLocaleString('zh-CN')} 条结果`;
+  if(sortMode!=='rel'){
+    if(total<=2000){view.sort((a,b)=>{const x=dateCache.get(a[0])||'',y=dateCache.get(b[0])||'';
+      if(x===y)return a[0]-b[0];const c=x<y?-1:1;return sortMode==='new'?-c:c;});}
+    else countText+='（结果过多，仅按相关度排序）';}
+  document.getElementById('count').textContent=countText;
+  view.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE).forEach(([,r])=>r.data().then(d=>{if(!box.isConnected)return;
     const sec=document.createElement('section');sec.className='record';
     const kicker=`${e(d.meta.date||'')} · ${e(d.meta.genre||'')}`;
     const rid=d.meta.record_id||'';
-    const url=rid?('doc/'+rid+'.html'):d.url;
+    const qv=document.getElementById('q').value.trim();
+    let url=rid?('doc/'+rid+'.html'):d.url;
+    if(qv)url+=(url.includes('?')?'&':'?')+'hl='+encodeURIComponent(qv);
     sec.innerHTML=`<span class="kicker muted">${kicker}</span>
       <a class="entry-title" href="${e(url)}">${d.meta.title||''}</a>
       <div class="meta muted">${e(d.meta.unit_label||'')}${d.meta.catalog_title?' · 目录题：'+e(d.meta.catalog_title):''}</div>
@@ -298,7 +325,7 @@ const input=document.getElementById('q');
 let browseMode=false;let BROWSE=null;let browseItems=[];
 const getVals=(r,k)=>k==='theme'?r.th:(k==='issuer'?r.is:[r[k==='source'?'src':(k==='decade'?'dc':'gn')]]);
 function loadBrowse(){return BROWSE?Promise.resolve(BROWSE):fetch('data/browse.json').then(r=>r.json()).then(j=>{BROWSE=j;return BROWSE;});}
-async function dispatch(){syncURL();const q=input.value.trim();if(q){browseMode=false;inst.searchFilters=activeFilters();inst.triggerSearch(q);return;}
+async function dispatch(){syncURL();let q=input.value.trim();q=q.replace(/[“”]/g,'"');q=q.replace(/"([^"]*)"/g,(m,p2)=>'"'+p2.replace(/[，。、；：？！（）《》—…·,.;:?!()]/g,'')+'"');if(q){browseMode=false;inst.searchFilters=activeFilters();inst.triggerSearch(q);return;}
   browseMode=true;await loadBrowse();
   browseItems=BROWSE.filter(r=>{for(const[k,vs]of Object.entries(fstate)){if(!vs||!Object.keys(vs).length)continue;if(!getVals(r,k).some(x=>vs[x]))return false;}return true;});
   const counts={};keys.forEach(k=>{const c={};browseItems.forEach(r=>getVals(r,k).forEach(v=>c[v]=(c[v]||0)+1));counts[k]=c;});
@@ -365,6 +392,38 @@ if(cb)cb.onclick=async()=>{const st=document.getElementById('copied');
 const back=document.querySelector('.reader-top a');
 if(back){const u=sessionStorage.getItem('hb-idx-url');
   if(u){back.addEventListener('click',ev=>{ev.preventDefault();location.href=u;});}}
+
+function hlRun(){
+  var m=location.search.match(/[?&]hl=([^&]+)/);if(!m)return;
+  var raw='';try{raw=decodeURIComponent(m[1])}catch(e){return}
+  var terms=[];raw.split(/\\s+/).forEach(function(t){t=t.trim();
+    if(t.length>=2&&!/^[，。、；：""''（）()\s]+$/.test(t))terms.push(t);});
+  if(!terms.length)return;
+  var art=document.querySelector('.doc-article');if(!art)return;
+  var w=document.createTreeWalker(art,NodeFilter.SHOW_TEXT,null),nodes=[],n;
+  while((n=w.nextNode()))nodes.push(n);
+  var first=null;
+  nodes.forEach(function(node){
+    var txt=node.nodeValue;if(!txt.trim())return;
+    var idxs=[];
+    terms.forEach(function(t){var i=txt.indexOf(t);
+      while(i>=0){idxs.push([i,t.length]);i=txt.indexOf(t,i+t.length);}});
+    if(!idxs.length)return;
+    idxs.sort(function(a,b){return a[0]-b[0]});
+    var frag=document.createDocumentFragment(),pos=0;
+    idxs.forEach(function(pr){if(pr[0]<pos)return;
+      frag.appendChild(document.createTextNode(txt.slice(pos,pr[0])));
+      var mk=document.createElement('mark');mk.textContent=txt.substr(pr[0],pr[1]);
+      frag.appendChild(mk);if(!first)first=mk;pos=pr[0]+pr[1];});
+    frag.appendChild(document.createTextNode(txt.slice(pos)));
+    node.parentNode.replaceChild(frag,node);});
+  if(first){var st=document.createElement('style');
+    st.textContent='mark{background:#ffe58a;color:inherit}';
+    document.head.appendChild(st);
+    try{first.scrollIntoView({block:'center'})}catch(e){}}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hlRun);
+else hlRun();
 </script>'''
 
 
@@ -452,7 +511,10 @@ def doc_page(r, prev_id, next_id):
     meta_attr = ''.join(
         f'<div data-pagefind-meta="{k}:{escape(v)}"></div>'
         for k, v in meta_items)
-    return (HEAD.format(title=escape(simp(title)[:60]) + ' · 中国教育政策文献库', root='../')
+    first_txt = re.sub(r'<[^>]+>', '', paras[0]).strip() if paras else ''
+    desc = (simp(title) + ('。' + first_txt if first_txt else ''))[:150]
+    return (HEAD.format(title=escape(simp(title)[:60]) + ' · 中国教育政策文献库', root='../',
+                        desc=escape(desc), ogurl=SITE_URL + 'doc/' + r['id'] + '.html')
             + READER_JS
             + f'{filters}{meta_attr}<div>'
             + '<div class="reading"><span class="kicker">文献阅读 / OCR 文本</span>'
@@ -518,7 +580,10 @@ def main():
     js_ulabel = json.dumps(UNIT_LABEL, ensure_ascii=False)
     index_js = (INDEX_JS.replace('%THEME%', js_theme).replace('%FACETS%', js_facets)
                 .replace('%VLAB%', js_vlab).replace('%ULABEL%', js_ulabel))
-    index_html = (HEAD.format(title='中国教育政策文献库 · 检索', root='./')
+    ix_desc = (f'检索《中华人民共和国重要教育文献》（1949–2008）与《教育文献法令汇编》（1949–1963）全文，共 {len(recs):,} 件，'
+                           '支持主题、发文单位、年代、文种筛选与全文阅读。')
+    index_html = (HEAD.format(title='中国教育政策文献库 · 检索', root='./',
+                              desc=ix_desc, ogurl=SITE_URL)
                   + index_js + foot_html('./'))
     (out / 'index.html').write_text(index_html, encoding='utf-8')
 
@@ -527,7 +592,9 @@ def main():
     dated = sum(1 for r in recs if (r.get('dates') or [{}])[0].get('value'))
     issued = sum(1 for r in recs if r.get('issuers'))
     wh = sum(1 for r in recs if r.get('wenhao'))
-    about = (HEAD.format(title='关于本站 · 中国教育政策文献库', root='./')
+    about = (HEAD.format(title='关于本站 · 中国教育政策文献库', root='./',
+                         desc='本站数据库描述、使用方法、数据来源与使用注意事项。',
+                         ogurl=SITE_URL + 'about.html')
              + '<h1>关于本站</h1><div class="doc-article">'
              + '<p>本库为中华人民共和国教育政策文献的全文检索数据库，'
                '收录两套文献的 OCR 文本，均按“件”切分：'
@@ -568,6 +635,26 @@ def main():
     for old in (out / 'doc').glob('*.html'):
         if old.name not in expected:
             old.unlink()
+    # SEO: sitemap + robots + 404
+    ids = sorted(p2.stem for p2 in (out / 'doc').glob('*.html'))
+    urls = [SITE_URL, SITE_URL + 'about.html'] + \
+        [SITE_URL + 'doc/' + i + '.html' for i in ids]
+    (out / 'sitemap.xml').write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + '\n'.join(f'<url><loc>{u}</loc></url>' for u in urls)
+        + '\n</urlset>\n', encoding='utf-8')
+    (out / 'robots.txt').write_text(
+        'User-agent: *\nAllow: /\nSitemap: ' + SITE_URL + 'sitemap.xml\n',
+        encoding='utf-8')
+    (out / '404.html').write_text(
+        HEAD.format(title='页面未找到 · 中国教育政策文献库', root='./',
+                    desc='页面不存在或已移动。',
+                    ogurl=SITE_URL + '404.html')
+        + '<div class="doc-article"><h1>页面未找到</h1>'
+          '<p>您访问的地址不存在或已移动。</p>'
+          '<p><a href="index.html">← 返回检索首页</a></p></div>'
+        + foot_html('./'), encoding='utf-8')
     # browse index for empty-query browsing (date desc)
     def _dec(r):
         ds = (r.get('dates') or [{}])[0].get('value', '')

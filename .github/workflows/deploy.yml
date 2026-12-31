@@ -22,7 +22,23 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install hanziconv
-      - run: python scripts/build_site.py --out site_public
+      - name: build
+        run: |
+          python scripts/build_site.py --out site_public
+          echo "BUILD-OK"
+      - name: self-check
+        run: |
+          N=$(ls site_public/doc/*.html | wc -l)
+          R=$(grep -c '"id"' data/records/*.jsonl | awk -F: '{s+=$2} END{print s}')
+          echo "doc pages: $N, records: $R"
+          test "$N" -eq "$R" || { echo "FAIL: page count != record count"; exit 1; }
+          test -f site_public/sitemap.xml || { echo "FAIL: no sitemap"; exit 1; }
+          test -f site_public/robots.txt || { echo "FAIL: no robots"; exit 1; }
+          test -f site_public/404.html || { echo "FAIL: no 404"; exit 1; }
+          grep -q 'G-YHDF5W0N5T' site_public/index.html || { echo "FAIL: no GA tag"; exit 1; }
+          U=$(sed -n 's/.*<loc>\(.*doc\/[^<]*\)<\/loc>.*/\1/p' site_public/sitemap.xml | head -1)
+          echo "sample sitemap url: $U"
+          echo "SELFCHECK-OK"
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
