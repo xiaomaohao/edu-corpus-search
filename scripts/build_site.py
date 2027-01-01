@@ -661,7 +661,10 @@ def main():
                     ogurl=SITE_URL + '404.html')
         + '<div class="doc-article"><h1>页面未找到</h1>'
           '<p>您访问的地址不存在或已移动。</p>'
-          '<p><a href="index.html">← 返回检索首页</a></p></div>'
+          '<p><a href="index.html">← 返回检索首页</a></p>'
+          '<p class="muted">若地址末尾误带了括号或标点，将自动跳转到正确页面。</p>'
+          '<script data-pagefind-ignore>(function(){var p=location.pathname.replace(/[^\\x00-\\x7F]+$/,'');if(p!==location.pathname){location.replace(p+location.search);}})();</script></div>'
+
         + foot_html('./'), encoding='utf-8')
     # browse index for empty-query browsing (date desc)
     def _dec(r):
