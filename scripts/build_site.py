@@ -74,8 +74,9 @@ header{background:var(--paper);border-bottom:1px solid var(--line)}
 .intro{border-bottom:1px solid var(--line);padding-bottom:22px}
 h1{margin:.22rem 0 .45rem;font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.3}
 .muted{color:var(--muted)}p{margin:.45rem 0}
-.query{display:grid;grid-template-columns:9rem 1fr auto;gap:8px;margin-top:16px}
+.query{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:16px}
 .query input{min-width:0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #filter-toggle{display:none}
 .layout{display:grid;grid-template-columns:215px minmax(0,1fr);gap:clamp(18px,4vw,52px);padding-top:23px}
 .facet details{border-top:1px solid var(--line);padding:.5rem 0}
@@ -220,7 +221,7 @@ INDEX_JS = '''
 <div class="intro">
 <h1>检索教育文献</h1>
 <form class="query" id="qform">
-  <label class="muted" for="q">关键词</label>
+  <label class="sr-only" for="q">关键词</label>
   <input id="q" type="search" placeholder="输入关键词检索" autocomplete="off">
   <button class="primary">检索</button>
 </form>
