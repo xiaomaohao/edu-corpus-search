@@ -96,7 +96,7 @@ mark{background:var(--mark);color:inherit;padding:0 .1em}
 .reader-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:1rem}
 .controls button{margin-left:.4rem}
 .read-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(18px,4vw,52px)}
-.doc-article p{font-size:var(--reading);line-height:var(--leading);margin:1.05rem 0;text-indent:2em;letter-spacing:.014em;text-align:justify;font-family:'Songti SC','Noto Serif CJK SC','SimSun',serif}
+.doc-article p{font-size:var(--reading-user, var(--reading));line-height:var(--leading);margin:1.05rem 0;text-indent:2em;letter-spacing:.014em;text-align:justify;font-family:'Songti SC','Noto Serif CJK SC','SimSun',serif}
 .folio{color:var(--muted);font-size:.85rem;text-align:center;text-indent:0!important}
 .side section{border-top:1px solid var(--line);padding:.8rem 0}
 .side h2{font-size:1rem;margin:.2rem 0 .5rem}
@@ -114,7 +114,7 @@ mark{background:var(--mark);color:inherit;padding:0 .1em}
 .doc-article{max-width:46em}
 .doc-article strong.lead{color:var(--accent);font-weight:700;letter-spacing:.02em}
 @media(max-width:900px){.doc-article{max-width:none}}
-@media(max-width:640px){.doc-article p{margin:.85rem 0}h1{font-size:1.5rem;line-height:1.35}.entry-title{font-size:1.08rem}}
+@media(max-width:640px){:root{--reading:17.5px;--leading:1.9;font-size:15.5px;line-height:1.7}.doc-article p{margin:.8rem 0;text-align:left}h1{font-size:1.4rem;line-height:1.35}.entry-title{font-size:1.06rem}}
 .query{grid-template-columns:1fr auto}.query label{display:none}
 #filter-toggle{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;width:100%;justify-content:center;margin:0 0 .6rem}
 .facet{display:none;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:.4rem .8rem .8rem;margin-bottom:14px}
@@ -387,7 +387,7 @@ const pref=(k,v)=>localStorage.setItem('r-'+k,v),get=(k,v)=>localStorage.getItem
 function setting(id,key,values,css,label){const btn=document.getElementById(id);let i=Math.max(0,values.indexOf(get(key,values[0])));
   const apply=()=>{document.documentElement.style.setProperty(css,values[i]);btn.textContent=label+' '+values[i];};
   apply();btn.onclick=()=>{i=(i+1)%values.length;pref(key,values[i]);apply()};}
-setting('size','size',['20px','23px','26px','18px'],'--reading','字号');
+setting('size','size',['20px','23px','26px','18px'],'--reading-user','字号');
 setting('leading','leading',['1.95','2.3','1.65'],'--leading','行距');
 const themeBtn=document.getElementById('theme');
 const applyTheme=on=>{document.body.classList.toggle('dark',on);themeBtn.textContent=on?'日间':'夜间';themeBtn.setAttribute('aria-pressed',String(on))};
