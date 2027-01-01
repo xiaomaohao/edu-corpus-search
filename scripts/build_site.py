@@ -112,6 +112,7 @@ mark{background:var(--mark);color:inherit;padding:0 .1em}
 @media(max-width:720px){body{-webkit-text-size-adjust:100%}
 .record,.doc-article p,.side dd{overflow-wrap:anywhere}
 .doc-article{max-width:46em}
+.doc-article strong.lead{color:var(--accent);font-weight:700;letter-spacing:.02em}
 @media(max-width:900px){.doc-article{max-width:none}}
 @media(max-width:640px){.doc-article p{margin:.85rem 0}h1{font-size:1.5rem;line-height:1.35}.entry-title{font-size:1.08rem}}
 .query{grid-template-columns:1fr auto}.query label{display:none}
@@ -612,7 +613,7 @@ def main():
                '原书分类、印本页码与 26 类主题标签，'
                '主题覆盖全部条目，日期、发文单位、文号等字段'
                '的覆盖比例在检索栏随筛选实算呈现。</p>'
-             + '<p>使用方法：在顶部搜索框输入关键词即可全文检索——'
+             + '<p><strong class="lead">使用方法</strong>：在顶部搜索框输入关键词即可全文检索——'
                '文字已归一化为简体，简体查询可命中繁体原文，'
                '并支持引号短语精确匹配；不输入关键词时，'
                '可按五栏筛选浏览：主题分类、发文单位、所属卷册、'
@@ -621,7 +622,7 @@ def main():
                '可调节字号与行距、切换夜间模式、复制含链接的引用，'
                '并按上一件/下一件连续阅读。使用中遇到问题，'
                '欢迎通过页脚“意见反馈”告知。</p>'
-             + '<p>数据来源：两套文献纸本扫描件的全卷 OCR 识别与人工校核。'
+             + '<p><strong class="lead">数据来源</strong>：两套文献纸本扫描件的全卷 OCR 识别与人工校核。'
                '汇编 12 分册以目录底账逐条核对正文，缺文经溯源补齐；'
                '发文年份缺失者按目录与分册信息回填，OCR 误读年份'
                '按分册年份订正；发文单位经同义归并为 '
@@ -629,7 +630,7 @@ def main():
                '跨件边界残留（页眉复现、邻件残行、页码行、表格残行）'
                '已作全量清理；无法逐格转录的表格在交付的 DOCX 中'
                '嵌原页扫描图并加注记。</p>'
-             + '<p>使用注意事项：OCR 文本可能存在误识，'
+             + '<p><strong class="lead">注意事项</strong>：OCR 文本可能存在误识，'
                '引用时请务必以印本页码核对纸质原件；'
                '少数日期无法确证的条目标注“日期待核”；'
                '另有少量重复著录条目，其正文收录于同一文本的另一条目，'
