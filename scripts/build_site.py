@@ -228,7 +228,7 @@ INDEX_JS = '''
 <button id="filter-toggle" type="button">☰ 筛选条件</button>
 </div>
 <div class="layout">
-<aside class="facet" aria-label="筛选条件"><div class="kicker">缩小范围</div><div id="facets"></div></aside>
+<aside class="facet" aria-label="筛选条件"><div class="kicker">筛选</div><div id="facets"></div></aside>
 <section aria-label="检索结果">
   <div class="toolbar"><strong id="count">输入关键词或使用筛选开始浏览</strong><select id="sortsel" aria-label="排序方式"><option value="rel">按相关度</option><option value="new">日期 新→旧</option><option value="old">日期 旧→新</option></select></div>
   <div class="tags" id="tags"></div>
